@@ -167,7 +167,8 @@ issued it, make a new one, and keep it in an environment variable or an
 ignored `.env` file.
 
 Rules live in each repo's `.gitleaks.toml` (gitleaks' defaults, plus anything
-you add). False positives go in `.gitleaksignore`.
+you add). False positives go in `.gitleaksignore`. (For a secret found in a
+merge-conflict resolution, gitleaks shows the file path with a `b/` prefix.)
 
 ## 4. Audit
 
