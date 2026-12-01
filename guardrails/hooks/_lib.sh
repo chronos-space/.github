@@ -5,8 +5,10 @@
 # folder. Kept compatible with bash 3.2 (macOS) and Git Bash (Windows).
 
 # Remote URLs that the guardrails apply to (extended regex, case-insensitive).
+# Matches the org on any host name, so SSH host aliases (git@github-work:...)
+# and URLs with a user (https://me@github.com/...) count too.
 # Override with: git config --global chronos.guard.scope '<regex>'
-CHRONOS_DEFAULT_SCOPE='github\.com[:/]chronos-space/'
+CHRONOS_DEFAULT_SCOPE='(^|[/:])chronos-space/'
 
 # Branches that only change through pull requests.
 # Override with: git config --global chronos.guard.protected 'main release'
@@ -119,10 +121,24 @@ chronos_scan_staged() {
   esac
 }
 
+# git log option that also shows what was typed while resolving merge
+# conflicts (plain `git log -p` leaves merge commits out).
+chronos_merge_diff_opt() {
+  local v major minor
+  v=$(git --version | sed -E 's/^git version ([0-9]+)\.([0-9]+).*/\1 \2/')
+  major=${v% *}
+  minor=${v#* }
+  if [ "$major" -gt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -ge 36 ]; }; then
+    printf '%s' --remerge-diff
+  else
+    printf '%s' --diff-merges=first-parent
+  fi
+}
+
 # Scan commits selected by git-log options, e.g. "abc..def".
 chronos_scan_commits() {
   chronos_have_gitleaks || return 0
-  gitleaks git --log-opts="$1" --redact --no-banner --verbose \
+  gitleaks git --log-opts="$1 $(chronos_merge_diff_opt)" --redact --no-banner --verbose \
     --log-level error --exit-code 3 . </dev/null
   case $? in
     0) return 0 ;;
@@ -132,10 +148,19 @@ chronos_scan_commits() {
   esac
 }
 
-# The repo's own hook (.git/hooks/NAME). Git skips it while core.hooksPath
-# points at our folder, so we run it ourselves.
+# The hook git would have run without us: from the global hooks folder you
+# had before installing (if any), otherwise the repo's own .git/hooks.
 chronos_local_hook() {
-  local dir
+  local dir previous
+  previous=$(git config --global --get chronos.guard.previousHooksPath 2>/dev/null)
+  if [ -n "$previous" ]; then
+    # git allows a literal ~/ in core.hooksPath; expand it the same way.
+    # shellcheck disable=SC2088
+    case $previous in "~/"*) previous="$HOME/${previous#"~/"}" ;; esac
+    [ -f "$previous/$1" ] && [ -x "$previous/$1" ] || return 1
+    printf '%s\n' "$previous/$1"
+    return 0
+  fi
   dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || {
     dir=$(git rev-parse --git-common-dir 2>/dev/null) || return 1
     case $dir in
@@ -147,10 +172,11 @@ chronos_local_hook() {
   printf '%s\n' "$dir/hooks/$1"
 }
 
-# True if this repo stores files with Git LFS, whose hooks we must keep running.
+# True if Git LFS is installed. Like LFS's own hooks, we then always hand its
+# hooks the event: a repo may use LFS from any .gitattributes file, and the
+# hook is a quick no-op where it doesn't.
 chronos_uses_lfs() {
-  command -v git-lfs >/dev/null 2>&1 || return 1
-  [ -f .gitattributes ] && grep -q 'filter=lfs' .gitattributes
+  command -v git-lfs >/dev/null 2>&1
 }
 
 # Hand over to the repo's own hook (or Git LFS) and exit with its status.

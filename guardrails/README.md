@@ -65,19 +65,32 @@ release binary on Linux.
 
 - Committing on `main` (except a new repo's very first commit).
 - Pushing to `main`, or deleting it (except the push that first creates it).
-- Commits and pushes that contain something that looks like a secret.
+- Commits and pushes that contain something that looks like a secret,
+  including one typed while resolving a merge conflict.
 
 **Only chronos-space repos are affected.** The installer uses git's
 conditional config (`includeIf hasconfig:remote.*.url`, git 2.36+), so the
-hooks only switch on in repos with a `github.com/chronos-space` remote. Your
-other repos keep working exactly as before. With older git, or with
-`--global`, the hooks run everywhere but only enforce rules on chronos-space
-remotes.
+hooks only switch on in repos with a `chronos-space` remote: HTTPS or SSH, with
+or without a user name, and through SSH host aliases such as
+`git@github-work:chronos-space/...`. Your other repos keep working exactly as
+before. With older git, or with `--global`, the hooks run everywhere but only
+enforce rules on chronos-space remotes.
 
-**They play well with other hooks.** A repo's own `.git/hooks` (from
-pre-commit, git-lfs and similar) still run after ours. Repos that set their own
-`core.hooksPath` (husky does) skip our hooks; there, the GitHub workflows still
-apply.
+**They play well with other hooks.**
+
+- A repo's own `.git/hooks` still run after ours, and so does Git LFS.
+- If you already had a global hooks folder (`core.hooksPath`), its hooks keep
+  running too, and uninstalling puts it back.
+- The hooks folder is read-only, so other tools can't silently replace it. In
+  a chronos-space repo, `git lfs install` reports that hooks already exist.
+  That's expected: our hooks already run Git LFS. Don't use
+  `git lfs update --force`.
+- Repos that set their own `core.hooksPath` (husky does) skip our hooks. There,
+  the GitHub workflows still apply.
+- The pre-commit framework's `pre-commit install` refuses to run while
+  `core.hooksPath` is set. Run `./scripts/uninstall-hooks.sh`, then
+  `pre-commit install`, then `./scripts/install-hooks.sh` again. After that,
+  both run.
 
 **Escape hatches**, for the rare case you need one:
 
@@ -96,7 +109,8 @@ Runs on GitHub on every push to `main`. If the new `main` is the merge of a
 pull request, it does nothing. Otherwise (a direct push, a force push, or a
 commit made in the GitHub web editor) it:
 
-1. saves the pushed commits on a `rescue/main-<date>-<sha>` branch,
+1. saves everything on `main` since the push on a `rescue/main-<date>-<sha>`
+   branch,
 2. moves `main` back to where it was before the push,
 3. opens an issue that mentions the person who pushed, links the rescue branch,
    and explains how to turn it into a pull request.
@@ -104,6 +118,12 @@ commit made in the GitHub web editor) it:
 Nothing is lost, and `main` is back to its reviewed state within about a
 minute. Moving `main` back to an earlier commit (undoing something) is
 allowed, but still reported in an issue.
+
+**Several pushes close together are handled.** Each run works from `main`'s
+current tip and only moves `main` if nothing changed in the meantime (an
+atomic compare-and-swap through GitHub's API). Runs are never skipped. If a
+pull request is merged on top of a direct push before the guard acts, both are
+moved to the rescue branch, because the merge was built on unreviewed code.
 
 **When you deliberately need to change `main` directly** (for example,
 rewriting history), switch the guard to report-only first, then switch it back:
@@ -126,13 +146,19 @@ gh variable delete MAIN_GUARD_MODE -R chronos-space/REPO
 - The workflow runs from the pushed commit. So a push that deletes or edits
   `main-guard.yml` isn't caught by the guard itself. The audit script catches
   it.
+- GitHub doesn't start workflows for pushes made by other workflows. So a
+  workflow on some branch that pushes to `main` with its own token isn't
+  caught either. The audit script lists those commits as direct pushes.
+- If GitHub's API is down, the guard changes nothing and fails, so you can
+  re-run it. It never undoes a push it couldn't check.
 
 ## 3. `secret-scan` workflow
 
 Runs [gitleaks](https://github.com/gitleaks/gitleaks) on the new commits of
-every push, on every branch (and on pull requests from forks). If it finds
-something, the check fails with the file and line. If the secret reached
-`main`, it also opens an issue.
+every push, on every branch (and on pull requests from forks), including what
+was typed while resolving merge conflicts. If it finds something, the check
+fails with the file and line. If the secret reached `main`, it also opens an
+issue.
 
 **If a secret was pushed, rotate it.** Once a secret has been on GitHub, anyone
 with access to the repo may have it. Deleting it in a later commit, or even

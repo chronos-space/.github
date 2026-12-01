@@ -17,7 +17,8 @@ NAME="$(jq -r .name "$RULESET_FILE")"
 if [[ $# -gt 0 ]]; then
   repos=("$@")
 else
-  mapfile -t repos < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
+  repos=()
+  while IFS= read -r r; do repos+=("$r"); done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
     --jq '.[] | select(.archived | not) | .name')
 fi
 

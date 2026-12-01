@@ -56,8 +56,9 @@ for repo in "$@"; do
     git commit --quiet -m "Add Chronos guardrails (main-guard, secret-scan)" \
       -m "Synced from $TEMPLATE by chronos-space/.github scripts/add-guardrails.sh."
     git push --quiet --force-with-lease -u origin "$BRANCH"
-    if gh pr view "$BRANCH" --json url --jq .url >/dev/null 2>&1; then
-      echo "   updated the open pull request: $(gh pr view "$BRANCH" --json url --jq .url)"
+    open_pr=$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')
+    if [ -n "$open_pr" ]; then
+      echo "   updated the open pull request: $open_pr"
     else
       gh pr create --base "$default" --head "$BRANCH" \
         --title "Add Chronos guardrails" \
