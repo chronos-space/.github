@@ -31,7 +31,12 @@ fingerprint() { # api path -> short hash of the file, or nothing if missing
 
 expected=()
 for wf in "${WORKFLOWS[@]}"; do
-  expected+=("$(fingerprint "repos/$TEMPLATE/contents/.github/workflows/$wf.yml")")
+  fp=$(fingerprint "repos/$TEMPLATE/contents/.github/workflows/$wf.yml")
+  if [ -z "$fp" ]; then
+    echo "Couldn't read .github/workflows/$wf.yml from $TEMPLATE. Is gh logged in?" >&2
+    exit 2
+  fi
+  expected+=("$fp")
 done
 
 problems=0

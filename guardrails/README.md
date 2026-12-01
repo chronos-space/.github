@@ -101,8 +101,8 @@ commit made in the GitHub web editor) it:
 3. opens an issue that mentions the person who pushed, links the rescue branch,
    and explains how to turn it into a pull request.
 
-Nothing is lost, and `main` is back to its reviewed state within about 15
-seconds. Moving `main` back to an earlier commit (undoing something) is
+Nothing is lost, and `main` is back to its reviewed state within about a
+minute. Moving `main` back to an earlier commit (undoing something) is
 allowed, but still reported in an issue.
 
 **When you deliberately need to change `main` directly** (for example,
@@ -116,7 +116,10 @@ gh variable delete MAIN_GUARD_MODE -R chronos-space/REPO
 
 **Limits:**
 
-- It acts *after* the push, so for a few seconds the commits are on `main`.
+- It acts *after* the push. Before deciding a push wasn't a merge, it waits
+  about 30 seconds (GitHub can be slow to record merges), so a direct push sits
+  on `main` for about a minute before it's undone. In testing, legitimate
+  merges were recognized in under 10 seconds.
 - The guard's own token can't change workflow files. If a direct push edits
   `.github/workflows/`, the guard can't undo it; it opens an issue with the
   exact commands for an owner to run instead.
