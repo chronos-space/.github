@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Check every chronos-space repo against the guardrails, read-only.
+#
+#   ./scripts/audit.sh            look back 30 days for direct pushes
+#   ./scripts/audit.sh --days 90
+#
+# For each repo it reports:
+#   rule     public repos: is the "Protect main" ruleset active?
+#   guard    are main-guard and secret-scan present, unchanged from the
+#            template, and enabled? (Someone with write access could delete
+#            or edit them; this is how you'd notice.)
+#   direct   commits on main in the period that didn't come from a pull request
+#   issues   open issues opened by the guard workflows
+set -euo pipefail
+
+ORG="${ORG:-chronos-space}"
+TEMPLATE="${TEMPLATE:-$ORG/project-template}"
+days=30
+[ "${1:-}" = --days ] && days=${2:?number of days}
+since=$(date -u -d "-$days days" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-"$days"d +%Y-%m-%dT%H:%M:%SZ)
+WORKFLOWS=(main-guard secret-scan)
+
+raw() { gh api -H "Accept: application/vnd.github.raw" "$1" 2>/dev/null; }
+hash_of() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -c1-16; }
+
+fingerprint() { # api path -> short hash of the file, or nothing if missing
+  local content
+  content=$(raw "$1") || return 0
+  if [ -n "$content" ]; then printf '%s\n' "$content" | hash_of; fi
+}
+
+expected=()
+for wf in "${WORKFLOWS[@]}"; do
+  expected+=("$(fingerprint "repos/$TEMPLATE/contents/.github/workflows/$wf.yml")")
+done
+
+problems=0
+printf '%-28s %-8s %-10s %-26s %-8s %s\n' REPO VIS RULE GUARD DIRECT ISSUES
+while IFS=$'\t' read -r repo vis default; do
+
+  rule=-
+  if [ "$vis" = public ]; then
+    n=$(gh api "repos/$ORG/$repo/rulesets?includes_parents=false" \
+      --jq '[.[] | select(.name == "Protect main" and .enforcement == "active")] | length')
+    if [ "$n" -gt 0 ]; then rule=ok; else rule=MISSING; problems=$((problems + 1)); fi
+  fi
+
+  guard=
+  if [ "$repo" != .github ]; then
+    states=$(gh api "repos/$ORG/$repo/actions/workflows" --jq '.workflows[] | "\(.path)\t\(.state)"' 2>/dev/null || true)
+    i=0
+    for wf in "${WORKFLOWS[@]}"; do
+      path=".github/workflows/$wf.yml"
+      actual=$(fingerprint "repos/$ORG/$repo/contents/$path?ref=$default")
+      if [ -z "$actual" ]; then
+        s=missing
+      elif [ "$actual" != "${expected[$i]}" ]; then
+        s=changed
+      elif grep -qxF "$path"$'\t'active <<<"$states"; then
+        s=ok
+      else
+        s=disabled
+      fi
+      [ "$s" = ok ] || problems=$((problems + 1))
+      guard+="${wf%%-*}:$s "
+      i=$((i + 1))
+    done
+  else
+    guard=-
+  fi
+
+  # Commits on main with no pull request behind them (root commits excluded).
+  direct=0
+  shas=$(gh api "repos/$ORG/$repo/commits?sha=$default&since=$since&per_page=100" \
+    --jq '.[] | select((.parents | length) > 0) | .sha' 2>/dev/null || true)
+  for sha in $shas; do
+    prs=$(gh api "repos/$ORG/$repo/commits/$sha/pulls" --jq 'length' 2>/dev/null || echo 0)
+    [ "$prs" = 0 ] && direct=$((direct + 1))
+  done
+  [ "$direct" = 0 ] || problems=$((problems + 1))
+
+  issues=$(gh api "repos/$ORG/$repo/issues?state=open&per_page=100" \
+    --jq '[.[] | select(.pull_request == null and .user.login == "github-actions[bot]")] | length' 2>/dev/null || echo "?")
+
+  printf '%-28s %-8s %-10s %-26s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$direct" "$issues"
+done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
+  --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
+
+echo
+echo "Looked back $days days. Problems found: $problems"
+[ "$problems" -eq 0 ]

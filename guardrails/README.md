@@ -1,0 +1,218 @@
+# Guardrails
+
+How Chronos Space keeps `main` reviewed and secrets out of git, on GitHub's
+Free plan.
+
+## The problem
+
+Our two rules are:
+
+1. **`main` only changes through pull requests.**
+2. **Secrets (API keys, tokens, passwords, private keys) never get committed.**
+
+GitHub can enforce both, but on the Free plan only for **public** repos:
+
+| | Public repos | Private repos (Free) |
+|---|---|---|
+| Branch rules (block pushes to `main`) | ✅ | ❌ needs Team |
+| Secret scanning and push protection | ✅ | ❌ needs a paid plan |
+
+On a private repo, anyone with write access can push straight to `main`, and
+nothing on GitHub stops a pushed secret. So for private repos we enforce the
+rules ourselves, with several layers that cover for each other.
+
+## What's in place
+
+| Layer | Runs | `main` rule | Secrets | Can be gotten around by |
+|---|---|---|---|---|
+| [Git hooks](#1-git-hooks-on-every-machine) | On each laptop, before anything leaves it | Blocks the commit and the push | Blocks the commit and the push | `--no-verify`, or not installing them |
+| [`main-guard` workflow](#2-main-guard-workflow) | On GitHub, seconds after a push | Undoes the push, opens an issue | | Someone with write access deleting or editing the workflow |
+| [`secret-scan` workflow](#3-secret-scan-workflow) | On GitHub, on every push | | Fails the check, opens an issue on `main` | Same as above |
+| [Audit script](#4-audit) | An owner runs it, e.g. weekly | Lists direct pushes | Lists missing or edited guards | |
+| [Access levels](#5-who-gets-write-access) | GitHub permissions | Real enforcement for people without write access | | |
+
+**Public repos** also get the server-side `Protect main` ruleset and GitHub's
+own secret scanning with push protection. Those are enforced by GitHub, so
+public repos are fully covered.
+
+Every new repo gets the workflows automatically, because it's created from
+[`project-template`](https://github.com/chronos-space/project-template).
+
+## Day-to-day workflow
+
+```bash
+git switch -c my-change        # 1. work on a branch, never on main
+git commit -am "..."           # 2. commit (the hooks check for secrets)
+git push -u origin my-change   # 3. push the branch
+gh pr create                   # 4. open a pull request, get a review
+                               # 5. merge on GitHub
+git switch main && git pull    # 6. update your local main
+```
+
+## 1. Git hooks on every machine
+
+Install once per machine, from a clone of this repo:
+
+```bash
+./scripts/install-hooks.sh
+```
+
+They need [gitleaks](https://github.com/gitleaks/gitleaks):
+`brew install gitleaks` on macOS, `scoop install gitleaks` on Windows, or the
+release binary on Linux.
+
+**What they block, in chronos-space repos:**
+
+- Committing on `main` (except a new repo's very first commit).
+- Pushing to `main`, or deleting it (except the push that first creates it).
+- Commits and pushes that contain something that looks like a secret.
+
+**Only chronos-space repos are affected.** The installer uses git's
+conditional config (`includeIf hasconfig:remote.*.url`, git 2.36+), so the
+hooks only switch on in repos with a `github.com/chronos-space` remote. Your
+other repos keep working exactly as before. With older git, or with
+`--global`, the hooks run everywhere but only enforce rules on chronos-space
+remotes.
+
+**They play well with other hooks.** A repo's own `.git/hooks` (from
+pre-commit, git-lfs and similar) still run after ours. Repos that set their own
+`core.hooksPath` (husky does) skip our hooks; there, the GitHub workflows still
+apply.
+
+**Escape hatches**, for the rare case you need one:
+
+| | |
+|---|---|
+| `CHRONOS_ALLOW_MAIN=1 git commit ...` | Commit on `main` locally (e.g. an experiment you won't push) |
+| `CHRONOS_SKIP_SECRET_SCAN=1 git commit ...` | Skip the secret scan once |
+| `.gitleaksignore` | Permanently ignore a false positive (add its fingerprint) |
+
+Remove the hooks with `./scripts/uninstall-hooks.sh`. Re-run the installer to
+update them after pulling this repo.
+
+## 2. `main-guard` workflow
+
+Runs on GitHub on every push to `main`. If the new `main` is the merge of a
+pull request, it does nothing. Otherwise (a direct push, a force push, or a
+commit made in the GitHub web editor) it:
+
+1. saves the pushed commits on a `rescue/main-<date>-<sha>` branch,
+2. moves `main` back to where it was before the push,
+3. opens an issue that mentions the person who pushed, links the rescue branch,
+   and explains how to turn it into a pull request.
+
+Nothing is lost, and `main` is back to its reviewed state within about 15
+seconds. Moving `main` back to an earlier commit (undoing something) is
+allowed, but still reported in an issue.
+
+**When you deliberately need to change `main` directly** (for example,
+rewriting history), switch the guard to report-only first, then switch it back:
+
+```bash
+gh variable set MAIN_GUARD_MODE --body report -R chronos-space/REPO
+# ...make the change...
+gh variable delete MAIN_GUARD_MODE -R chronos-space/REPO
+```
+
+**Limits:**
+
+- It acts *after* the push, so for a few seconds the commits are on `main`.
+- The guard's own token can't change workflow files. If a direct push edits
+  `.github/workflows/`, the guard can't undo it; it opens an issue with the
+  exact commands for an owner to run instead.
+- The workflow runs from the pushed commit. So a push that deletes or edits
+  `main-guard.yml` isn't caught by the guard itself. The audit script catches
+  it.
+
+## 3. `secret-scan` workflow
+
+Runs [gitleaks](https://github.com/gitleaks/gitleaks) on the new commits of
+every push, on every branch (and on pull requests from forks). If it finds
+something, the check fails with the file and line. If the secret reached
+`main`, it also opens an issue.
+
+**If a secret was pushed, rotate it.** Once a secret has been on GitHub, anyone
+with access to the repo may have it. Deleting it in a later commit, or even
+rewriting history, doesn't make it safe again. Revoke the key with whoever
+issued it, make a new one, and keep it in an environment variable or an
+ignored `.env` file.
+
+Rules live in each repo's `.gitleaks.toml` (gitleaks' defaults, plus anything
+you add). False positives go in `.gitleaksignore`.
+
+## 4. Audit
+
+```bash
+./scripts/audit.sh             # last 30 days
+./scripts/audit.sh --days 90
+```
+
+Read-only. For each repo it checks:
+
+- **rule:** public repos have the `Protect main` ruleset active.
+- **guard:** `main-guard` and `secret-scan` exist, match the template exactly, and are enabled.
+- **direct:** commits on `main` that didn't come from a pull request.
+- **issues:** open issues created by the guard workflows.
+
+It exits non-zero if anything needs attention. Running it weekly is enough for
+a small org.
+
+## 5. Who gets write access
+
+The other layers catch mistakes. Permissions are the only thing GitHub enforces
+on private repos for free, so they're the real backstop.
+
+- **Owners:** keep this to two trusted people (so we're never locked out).
+- **Base permission for members:** Read (already set).
+- **Write access:** per project, through a team, only for the people actively
+  building it.
+- **Students, incubatees and outside contributors:** give them **Read** and
+  let them work from a **fork**: they push to their own copy and open a pull
+  request, and a maintainer merges it. They physically can't push to our
+  `main`, enforced by GitHub, for free. It needs "Allow forking of private
+  repositories" turned on in the org settings (currently off).
+
+## Owner commands
+
+All from a clone of this repo:
+
+| Command | What it does |
+|---|---|
+| `./scripts/new-repo.sh NAME --private` | New private repo from the template (guard and scan included) |
+| `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset |
+| `./scripts/add-guardrails.sh REPO` | Adds or updates the workflows in an existing repo, through a pull request |
+| `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
+| `./scripts/audit.sh` | Checks every repo against all of the above |
+| `./scripts/install-hooks.sh` | Installs the git hooks on this machine |
+
+The workflows' source of truth is
+[`project-template`](https://github.com/chronos-space/project-template). To
+change them, change them there (through a pull request), then run
+`add-guardrails.sh` on each repo to roll the change out.
+
+## Options we looked at
+
+| Option | Enforced by | Cost | Verdict |
+|---|---|---|---|
+| GitHub Team plan | GitHub | ~$4 per user per month | The real fix: server-side rules and push protection on every repo. Worth doing once there's budget. |
+| GitHub's free programs for eligible startups and schools | GitHub | Free if eligible | Worth checking, but eligibility is narrow. |
+| Make the repo public | GitHub | Free | Right for open-source work: full protection. |
+| Git hooks with gitleaks | Each laptop | Free | **Built.** Stops honest mistakes before they leave the laptop. |
+| Workflow that undoes direct pushes | GitHub Actions | Free minutes | **Built.** Server-side backstop for anyone without hooks. |
+| Workflow that scans pushes for secrets | GitHub Actions | Free minutes | **Built.** Can't un-leak a secret, but flags it within seconds. |
+| Read access plus forks for contributors | GitHub permissions | Free | **Recommended** for students and outside contributors. Real enforcement. |
+| Org-wide watchdog bot (GitHub App or token, on a schedule or webhook) | A bot we host | Free, but needs a token and hosting | Next step if anyone starts tampering with the workflows. |
+| Server-side pre-receive hooks | — | GitHub Enterprise Server only | Not possible on GitHub.com. |
+| `CODEOWNERS`, required reviews, signed commits | — | — | Not enforced on private repos on Free, so no effect. |
+| Moving to GitLab or a self-hosted Gitea | Another platform | Free tiers exist | Not worth leaving GitHub over this. |
+
+## Things to know
+
+- **Actions minutes:** private repos get 2,000 minutes a month on Free (public
+  repos are unlimited). Each push uses about 1 minute for the secret scan,
+  plus about 1 more on `main` for the guard. That's roughly 1,000 pushes a
+  month across all private repos. If the minutes run out, the workflows stop
+  until the next month; the hooks keep working.
+- **Owners can always get around everything.** That's true on every plan.
+- **Hook tests** run in CI on Linux and macOS (`guardrails/tests/test-hooks.sh`).
+  Windows (Git Bash) should work but isn't tested yet.

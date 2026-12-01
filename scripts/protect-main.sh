@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Apply the "Protect main" ruleset (protect-main.json) to repos in the org.
+# Apply the "Protect main" ruleset (guardrails/protect-main.json) to public
+# repos in the org. GitHub enforces it server-side.
 #
-#   ./protect-main.sh              every public, non-archived repo in the org
-#   ./protect-main.sh repo1 repo2  only these repos
+#   ./scripts/protect-main.sh              every public, non-archived repo
+#   ./scripts/protect-main.sh repo1 repo2  only these repos
 #
 # Safe to re-run: an existing "Protect main" ruleset is updated in place.
 # On GitHub Free, rulesets can only be enforced on public repos, so private
-# repos are skipped.
+# repos are skipped (they rely on the main-guard workflow instead).
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
-RULESET_FILE="$(cd "$(dirname "$0")" && pwd)/protect-main.json"
+RULESET_FILE="$(cd "$(dirname "$0")/.." && pwd)/guardrails/protect-main.json"
 NAME="$(jq -r .name "$RULESET_FILE")"
 
 if [[ $# -gt 0 ]]; then

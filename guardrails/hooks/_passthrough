@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Chronos guardrails: no checks for this hook. Runs the repo's own hook of the
+# same name (and Git LFS, where the repo uses it) so nothing else breaks.
+HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=_lib.sh
+. "$HOOK_DIR/_lib.sh"
+
+chronos_chain "$(basename "$0")" "$@"
