@@ -64,8 +64,8 @@ new_repo() { # org name -> clone in $T/work/org-name, cwd set to it
 }
 change() { printf '%s\n' "$RANDOM" >>file.txt && git add -A; }
 fake_aws_key() { # AKIA + 16 random base32 characters, without an endless pipe
-  local alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 key=AKIA i
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+  local alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 key=AKIA _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
     key="$key${alphabet:$((RANDOM % 32)):1}"
   done
   printf '%s\n' "$key"
