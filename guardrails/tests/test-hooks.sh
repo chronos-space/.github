@@ -63,6 +63,13 @@ new_repo() { # org name -> clone in $T/work/org-name, cwd set to it
   cd "$T/work/$1-$2" || exit 1
 }
 change() { printf '%s\n' "$RANDOM" >>file.txt && git add -A; }
+fake_aws_key() { # AKIA + 16 random base32 characters, without an endless pipe
+  local alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 key=AKIA i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+    key="$key${alphabet:$((RANDOM % 32)):1}"
+  done
+  printf '%s\n' "$key"
+}
 
 have_gitleaks=0
 command -v gitleaks >/dev/null 2>&1 && have_gitleaks=1
@@ -130,7 +137,7 @@ chmod +x .git/hooks/pre-commit
 change
 expect_failure "a failing repo pre-commit hook still stops the commit" "repo hook says no" git commit -qm nope
 rm .git/hooks/pre-commit .git/hooks/pre-push
-git reset -q
+git reset -q --hard
 
 echo "== Git LFS hooks are kept"
 mkdir -p "$T/fakebin"
@@ -150,7 +157,7 @@ git commit -qm no-lfs >/dev/null
 
 echo "== secrets"
 if [ $have_gitleaks = 1 ]; then
-  key="AKIA$(LC_ALL=C tr -dc 'A-Z2-7' </dev/urandom | head -c 16)"
+  key=$(fake_aws_key)
   git switch -q -c secrets origin/main
   printf 'clean = true\n' >settings.txt
   git add settings.txt
