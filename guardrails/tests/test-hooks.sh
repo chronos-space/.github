@@ -144,6 +144,57 @@ expect_failure "extra protected branches from config are blocked" "pushing direc
   git push -q origin feature:release
 git config --unset chronos.guard.protected
 
+echo "== AI agents (Claude Code hooks)"
+AGENT="$CG/agent"
+check "agent rules and hook scripts are installed" test -f "$AGENT/RULES.md" -a -f "$AGENT/session-start.sh" -a -f "$AGENT/pre-tool-use.sh"
+git switch -q main
+bash "$AGENT/session-start.sh" >"$T/session" 2>&1
+check "session check says the hooks are installed" grep -q "Git hooks: installed" "$T/session"
+check "...warns when the agent is on main" grep -q "You're on 'main'" "$T/session"
+check "...and includes the org rules" grep -q "Never commit or push to" "$T/session"
+git switch -q feature
+agent_call() { # tool, command or file path -> exit code of the hook
+  if [ "$1" = Bash ]; then
+    printf '{"tool_name":"Bash","tool_input":{"command":"%s","description":"x"}}' "$2"
+  else
+    printf '{"tool_name":"%s","tool_input":{"file_path":"/w/repo/%s"}}' "$1" "$2"
+  fi | bash "$AGENT/pre-tool-use.sh" 2>/dev/null
+}
+while IFS='|' read -r want tool arg; do
+  [ -n "$want" ] || continue
+  rc=0
+  agent_call "$tool" "$arg" || rc=$?
+  if [ "$want" = 2 ]; then
+    check "agents can't: $arg" test "$rc" = 2
+  else
+    check "agents can: $arg" test "$rc" = 0
+  fi
+done <<'CASES'
+2|Bash|git commit --no-verify -m x
+2|Bash|CHRONOS_ALLOW_MAIN=1 git commit -m x
+2|Bash|git config --global core.hooksPath /tmp/x
+0|Bash|git config --get core.hooksPath
+2|Bash|git config --global chronos.guard.autoUpdate false
+2|Bash|gh pr merge 12 --squash --admin
+0|Bash|gh pr merge 12 --squash
+2|Bash|git push origin main
+2|Bash|git push -f origin HEAD:main
+2|Bash|git push origin :main
+2|Bash|git push origin feature:refs/heads/main
+0|Bash|git push -u origin feature/main-menu
+0|Bash|git push -u origin fix/maintenance
+0|Bash|git switch main && git pull
+2|Bash|gh repo edit --visibility public
+2|Bash|gh api -X PUT repos/o/r/rulesets/1 --input x.json
+0|Bash|gh api repos/o/r/rulesets
+2|Bash|rm .github/workflows/main-guard.yml
+0|Bash|cat .github/workflows/main-guard.yml
+2|Edit|.github/workflows/secret-scan.yml
+0|Edit|src/app.js
+0|Write|.github/workflows/ci.yml
+0|Read|.github/workflows/main-guard.yml
+CASES
+
 echo "== other repos"
 new_repo other-org lib
 check "hooks are not active in other orgs' repos" test -z "$(git config core.hooksPath || true)"

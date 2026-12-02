@@ -1,0 +1,21 @@
+# This repo's own approval status, from the shared workflow in this repo.
+name: pr-approval
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+    branches: [main]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  statuses: write
+  pull-requests: read
+
+concurrency:
+  group: pr-approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  approval:
+    uses: ./.github/workflows/pr-approval.yml

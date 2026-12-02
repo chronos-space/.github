@@ -1,0 +1,36 @@
+name: Task or cleanup
+description: Planned work, tech debt, docs or chores, including follow-ups noticed while working on something else.
+labels: ["status: needs triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Task
+        - Tech debt or cleanup
+        - Docs
+        - Dependencies
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter?
+      description: What goes wrong, or gets harder, if it isn't done?
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Files, lines, links.
+      placeholder: src/app.js:42
+  - type: textarea
+    id: done
+    attributes:
+      label: How will we know it's done?

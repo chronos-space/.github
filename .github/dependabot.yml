@@ -1,0 +1,11 @@
+# Keeps the pinned GitHub Actions in this repo's workflows up to date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["type: dependencies"]
+    groups:
+      actions:
+        patterns: ["*"]

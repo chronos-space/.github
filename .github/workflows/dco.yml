@@ -1,0 +1,65 @@
+# Chronos guardrails: every commit in a pull request is signed off (the
+# Developer Certificate of Origin, https://developercertificate.org).
+#
+# Shared by the org's public repos: each has a short .github/workflows/dco.yml
+# (from chronos-space/.github oss/) that runs this on pull requests. A commit
+# counts as signed off when its message has a "Signed-off-by:" line with the
+# commit author's email, which `git commit -s` adds. Merge commits and bots'
+# commits are exempt.
+name: dco
+
+on:
+  workflow_call:
+
+jobs:
+  signoff:
+    name: commits are signed off
+    if: github.event.pull_request.number
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # list the pull request's commits
+    steps:
+      - name: Check each commit for a Signed-off-by line
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          missing=()
+          while IFS=$'\t' read -r sha parents login email message; do
+            if [[ "$parents" -gt 1 || "$login" == *"[bot]" ]]; then continue; fi
+            if ! base64 -d <<<"$message" | awk -v email="<$email>" '
+                tolower($0) ~ /^signed-off-by:/ && index(tolower($0), tolower(email)) { found = 1 }
+                END { exit !found }'; then
+              missing+=("${sha:0:7} ($email)")
+            fi
+          done < <(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" \
+            --jq '.[] | [.sha, (.parents | length), (.author.login // ""), .commit.author.email, (.commit.message | @base64)] | @tsv')
+
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo "Every commit is signed off."
+            exit 0
+          fi
+          {
+            echo "## Commits without a sign-off"
+            echo
+            echo "These commits need a \`Signed-off-by:\` line with the author's email:"
+            echo
+            for c in "${missing[@]}"; do echo "- \`$c\`"; done
+            echo
+            echo "Sign off certifies you wrote the change or have the right to submit it ([DCO](https://developercertificate.org))."
+            echo "Add it to the existing commits and update the pull request:"
+            echo
+            echo '```bash'
+            echo "git rebase --signoff origin/$BASE"
+            echo 'git push --force-with-lease'
+            echo '```'
+            echo
+            echo "From now on, commit with \`git commit -s\`."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::error::${#missing[@]} commit(s) aren't signed off. See the summary for how to fix it."
+          exit 1

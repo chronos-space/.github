@@ -28,7 +28,8 @@ cover for each other.
 |---|---|---|---|---|
 | [Git hooks](#1-git-hooks-on-every-machine) | On each laptop, before anything leaves it | Blocks the commit and the push | Blocks the commit and the push | `--no-verify`, or not installing them |
 | [`main-guard` workflow](#2-main-guard-workflow) | On GitHub, seconds after a push | Undoes direct pushes and [unapproved merges](#approvals), opens an issue | | Someone with write access deleting or editing the workflow |
-| [`pr-approval` workflow](#approvals) | On GitHub, on each pull request | Shows whether it's approved, before anyone merges | | Same as above |
+| [`pr-approval` workflow](#approvals) | On GitHub, on each pull request | Shows whether the template is filled in and it's approved, before anyone merges | | Same as above |
+| [AI agent rules and hooks](#6-ai-agents) | In Claude Code (and other agents, through `AGENTS.md`) | Stops agents pushing to `main`, skipping hooks or editing the guards | Same | An agent other than Claude Code ignoring `AGENTS.md` (the layers above still apply) |
 | [`secret-scan` workflow](#3-secret-scan-workflow) | On GitHub, on every push | | Fails the check, opens an issue on `main` | Same as above |
 | [Audit script](#4-audit) | An owner runs it, e.g. weekly | Lists direct pushes | Lists missing or edited guards | |
 | [Access levels](#5-who-gets-write-access) | GitHub permissions | Real enforcement for people without write access | | |
@@ -170,7 +171,11 @@ moved to the rescue branch, because the merge was built on unreviewed code.
 
 ### Approvals
 
-A pull request into `main` counts as approved when:
+A pull request into `main` is ready to merge when its **description fills in
+the pull request template** (every `##` section of the repo's template, or the
+org's default, has text, and every checkbox is ticked or removed; pull
+requests opened by bots are exempt), and it's **approved**. It counts as
+approved when:
 
 - an **approver** approved its **latest commit** (an approval goes stale when
   new commits are pushed, like on GitHub's own rules), or
@@ -293,6 +298,32 @@ on private repos for free, so they're the real backstop.
   to our repo, enforced by GitHub, for free. It needs "Allow forking of
   private repositories" turned on in the org settings (currently off).
 
+## 6. AI agents
+
+Most code here is written with AI agents, so the rules are written for them
+too, and the guards stop them from trying to get around the rules.
+
+- **The rules:** [`agent/RULES.md`](agent/RULES.md). The laptop setup installs
+  a copy (with the hooks, so it updates itself daily).
+- **Every repo's `AGENTS.md`** (read by Claude Code, Codex, Cursor, Copilot,
+  Gemini and others) starts with a managed block of the essentials, between
+  `chronos:org-rules` markers. `add-guardrails.sh` keeps that block up to
+  date, and `audit.sh` flags repos where it's missing or old. The rest of the
+  file describes the project: commands, structure, conventions.
+- **Claude Code** gets more, from each repo's `.claude/settings.json`:
+  - at the start of a session, [`agent/session-start.sh`](agent/session-start.sh)
+    checks the laptop's setup and the current branch, and loads the full rules;
+  - before each command or file edit, [`agent/pre-tool-use.sh`](agent/pre-tool-use.sh)
+    blocks pushes to `main`, `--no-verify`, the `CHRONOS_*` overrides, changes
+    to the hook settings, `gh pr merge --admin`, changes to repo settings or
+    permissions, and edits to the guard workflows.
+
+  The settings file only points at those scripts, so they update with the
+  hooks.
+- **Other agents** are told by `AGENTS.md` to run `session-start.sh` first.
+  Nothing forces them to, so the git hooks and the workflows remain the real
+  enforcement.
+
 ## Owner commands
 
 All from a clone of this repo:
@@ -304,6 +335,8 @@ All from a clone of this repo:
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the workflows in an existing repo, through a pull request |
 | `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
 | `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners (the only approvals GitHub accepts there) |
+| `./scripts/open-source.sh REPO [--merge]` | Everything a public repo needs: license, sign-off check, Scorecard, Dependabot, code scanning, private vulnerability reports, Discussions, the ruleset, code owners |
+| `./scripts/sync-labels.sh [REPO...]` | The org's standard labels ([`labels.json`](labels.json)) |
 | `./scripts/audit.sh` | Checks every repo against all of the above |
 | `./scripts/setup-laptop.sh` | Installs gitleaks and the git hooks on this machine (everyone, not just owners) |
 

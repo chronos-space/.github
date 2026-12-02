@@ -1,0 +1,18 @@
+# Chronos guardrails: every commit in a pull request is signed off (DCO).
+#
+# This file only switches the check on. What it does lives in
+# chronos-space/.github (.github/workflows/dco.yml). Don't edit or delete it.
+# Sign off with `git commit -s`.
+name: dco
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  dco:
+    uses: chronos-space/.github/.github/workflows/dco.yml@main
