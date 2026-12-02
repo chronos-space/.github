@@ -74,8 +74,9 @@ chronos-space. To check: `git config core.hooksPath` prints a path ending in
    gh pr create
    ```
 
-2. **Automatic:** the pull request gets a yellow `approval` status ("Needs an
-   approval from @..."), and `secret-scan` checks the commits.
+2. **Automatic:** the pull request gets a yellow `approval` status ("Needs
+   approval from another reviewer to ensure code quality and security"), and
+   `secret-scan` checks the commits.
 3. **Approver:** reviews it and approves (*Files changed > Review changes >
    Approve*). The status turns green.
 4. **Member or approver:** merges it (*Squash and merge*).
@@ -87,8 +88,8 @@ status turns yellow again until an approver approves the new commits.
 ## 5. An owner's own change
 
 Same as scenario 4, but the owner can merge their own pull request without
-waiting for an approval (GitHub doesn't let anyone approve their own). The
-status says "Opened by approver @..., who can merge it". Owners still go
+waiting for an approval (GitHub doesn't let anyone approve their own), even
+though the status still asks for another reviewer. Owners still go
 through a pull request: the hooks and `main-guard` apply to them too.
 
 ## 6. Someone commits on `main` by mistake
@@ -188,7 +189,14 @@ that, for free.
    ./scripts/protect-main.sh smart-irrigation
    ```
 
-3. **Owner:** under *Org settings > Code security > Configurations*, apply
+3. **Owner:** make the repo's admins its code owners, so GitHub only accepts
+   their approvals:
+
+   ```bash
+   ./scripts/sync-codeowners.sh smart-irrigation --merge
+   ```
+
+4. **Owner:** under *Org settings > Code security > Configurations*, apply
    "Chronos public repos" to it, which turns on GitHub's secret scanning and
    push protection.
 
@@ -237,8 +245,10 @@ cd chronos-space-.github && git pull
 
 - **For every repo:** make them an org owner. Keep owners to people you trust
   with everything.
-- **For some repos:** give them the Admin role on those repos, or name the
-  approvers of a repo explicitly:
+- **For some repos:** give them the Admin role on those repos. On a public
+  repo, then run `./scripts/sync-codeowners.sh REPO --merge` so GitHub accepts
+  their approval too. On a private repo you can also name the approvers
+  explicitly:
 
   ```bash
   gh variable set MAIN_GUARD_APPROVERS --body "Kronbii, alice" -R chronos-space/smart-irrigation

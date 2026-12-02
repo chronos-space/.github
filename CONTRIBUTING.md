@@ -37,9 +37,9 @@ in [guardrails](https://github.com/chronos-space/.github/tree/main/guardrails).
 2. **Commit in small steps** with clear messages.
 3. **Push the branch and open a pull request.** Fill in the template.
 4. **Get it approved.** Reply to every comment, and resolve the
-   conversations. On private repos the approval has to come from an approver
-   (a repo admin; by default, the org owners), and the `approval` check on the
-   pull request turns green once they've approved the latest commit.
+   conversations. The approval has to come from one of the repo's admins
+   (the org owners are admins everywhere). The `approval` check on the pull
+   request turns green once one of them has approved the latest commit.
 5. **Merge it.** We use *Squash and merge* unless the individual commits
    matter.
 

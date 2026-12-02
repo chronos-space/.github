@@ -32,6 +32,7 @@ cd chronos-space-.github
 | `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset |
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the guard workflows in an existing repo, through a pull request |
 | `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
+| `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners, so only their approvals count |
 | `./scripts/audit.sh` | Checks every repo against the rules |
 
 How it all fits together, and why, is in [guardrails/README.md](guardrails/README.md).

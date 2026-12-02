@@ -6,6 +6,8 @@
 #   ./scripts/protect-main.sh repo1 repo2  only these repos
 #
 # Safe to re-run: an existing "Protect main" ruleset is updated in place.
+# The ruleset requires a code owner's approval, so also run
+# scripts/sync-codeowners.sh to make each repo's admins its code owners.
 # On GitHub Free, rulesets can only be enforced on public repos, so private
 # repos are skipped (they rely on the main-guard workflow instead).
 set -euo pipefail
