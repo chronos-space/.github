@@ -6,12 +6,13 @@
 # are pinned to commits; Dependabot keeps them current.
 name: scorecard
 
+# Weekly, when the protection rules change, or by hand (Actions > scorecard >
+# Run workflow). Not on every push: the score changes slowly.
 on:
   branch_protection_rule:
   schedule:
     - cron: "17 3 * * 1"
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions: read-all
 

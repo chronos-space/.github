@@ -100,9 +100,9 @@ download_gitleaks() { # asset
   trap "rm -rf '$tmp'" EXIT
   echo "Downloading $url"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$url" -o "$tmp/gitleaks.$ext"
+    curl -fsSL --retry 3 --retry-delay 3 "$url" -o "$tmp/gitleaks.$ext"
   else
-    wget -q "$url" -O "$tmp/gitleaks.$ext"
+    wget -q --tries=4 "$url" -O "$tmp/gitleaks.$ext"
   fi
   sha256_check "$sha" "$tmp/gitleaks.$ext" ||
     { echo "The download doesn't match the expected checksum. Not installing it." >&2; return 1; }

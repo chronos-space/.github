@@ -60,7 +60,7 @@ jobs:
           url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.${ext}"
           dir="$RUNNER_TEMP/gitleaks-bin"
           mkdir -p "$dir"
-          curl -sSfL "$url" -o "$RUNNER_TEMP/gitleaks.$ext"
+          curl -sSfL --retry 3 --retry-delay 5 "$url" -o "$RUNNER_TEMP/gitleaks.$ext"
           if command -v sha256sum >/dev/null; then
             echo "$sha  $RUNNER_TEMP/gitleaks.$ext" | sha256sum -c -
           else
@@ -165,7 +165,11 @@ jobs:
           echo "secret: blocked as expected"
 
       - name: The one-line install (curl | bash) works without a clone
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        # Clones the pull request's branch, which only exists in this repo for
+        # our own pull requests (not ones from forks).
+        if: >-
+          runner.os == 'Linux' && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         env:
           CHRONOS_REPO_BRANCH: ${{ github.head_ref }}
         run: |
@@ -195,7 +199,7 @@ jobs:
         run: |
           set -euo pipefail
           url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -sSfL "$url" -o "$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 5 "$url" -o "$RUNNER_TEMP/actionlint.tar.gz"
           echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
