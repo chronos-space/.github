@@ -145,6 +145,20 @@ jobs:
           grep -q "looks like a secret" "$RUNNER_TEMP/err"
           echo "secret: blocked as expected"
 
+      - name: The one-line install (curl | bash) works without a clone
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        env:
+          CHRONOS_REPO_BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          export PATH="$CG/bin:$PATH" # gitleaks from the first run: no second download
+          export HOME="$RUNNER_TEMP/home2" XDG_CONFIG_HOME="$RUNNER_TEMP/home2/.config"
+          mkdir -p "$HOME" && cd "$HOME"
+          bash <"$GITHUB_WORKSPACE/scripts/setup-laptop.sh"
+          test -d "$XDG_CONFIG_HOME/git/chronos-guardrails/src/.git"
+          test -x "$XDG_CONFIG_HOME/git/chronos-guardrails/hooks/pre-commit"
+          echo "installed from a fresh download of $CHRONOS_REPO_BRANCH"
+
   actionlint:
     # The shared workflows run in every repo, so a mistake here breaks them
     # all. Lint them (and their shell) before they reach main.

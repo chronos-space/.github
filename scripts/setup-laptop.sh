@@ -20,7 +20,9 @@ set -euo pipefail
 
 GITLEAKS_VERSION=8.30.1
 MIN_GITLEAKS=8.19
-REPO_URL=https://github.com/chronos-space/.github.git
+# Where the `curl | bash` run gets the rest from (overridable for testing).
+REPO_URL=${CHRONOS_REPO_URL:-https://github.com/chronos-space/.github.git}
+REPO_BRANCH=${CHRONOS_REPO_BRANCH:-main}
 GUARD_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/git/chronos-guardrails"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -34,11 +36,11 @@ if [ ! -f "$HERE/install-hooks.sh" ]; then
   say "Downloading chronos-space/.github into $src"
   mkdir -p "$GUARD_ROOT"
   if [ -d "$src/.git" ]; then
-    git -C "$src" -c core.hooksPath=/dev/null fetch --quiet --depth 1 origin main
+    git -C "$src" -c core.hooksPath=/dev/null fetch --quiet --depth 1 origin "$REPO_BRANCH"
     git -C "$src" -c core.hooksPath=/dev/null reset --quiet --hard FETCH_HEAD
   else
     rm -rf "$src"
-    git -c core.hooksPath=/dev/null clone --quiet --depth 1 "$REPO_URL" "$src"
+    git -c core.hooksPath=/dev/null clone --quiet --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$src"
   fi
   exec bash "$src/scripts/setup-laptop.sh" "$@"
 fi
