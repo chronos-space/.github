@@ -222,6 +222,11 @@ cd chronos-space-.github && git pull
 - **A number in DIRECT:** look at those commits on `main`.
 - **A number in ISSUES:** read and close the guard issues once they're handled.
   Delete `rescue/...` branches once their pull request is merged.
+- **`missing` or `old` in AGENTS, or missing LABELS:** run
+  `./scripts/add-guardrails.sh REPO` (it does both).
+- **The Actions minutes line** at the end: how many of the 2,000 free minutes
+  the private repos have used this month. Over 75%, see which repo is using
+  them. At 100% the workflows stop until the 1st (nothing is charged).
 
 ## 15. Changing the guardrails
 

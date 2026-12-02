@@ -14,6 +14,10 @@
 #   labels   how many of the org's standard labels (guardrails/labels.json) are missing
 #   direct   commits on main in the period that didn't come from a pull request
 #   issues   open issues opened by the guard workflows
+# Then it shows how many of the free plan's Actions minutes the private repos
+# have used this month (public repos are free). Every product has a $0
+# budget, so if the minutes run out, workflows stop until the 1st instead of
+# costing money. Reading usage needs an org owner's token.
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
@@ -48,9 +52,14 @@ template_agents=$(raw "repos/$TEMPLATE/contents/AGENTS.md") || template_agents="
 expected_block=$(printf '%s\n' "$template_agents" | block | hash_of)
 std_labels=$(jq -r '.[].name' "$(cd "$(dirname "$0")/.." && pwd)/guardrails/labels.json")
 
+# Free Actions minutes a month on the Free plan, for private repos.
+FREE_MINUTES=${FREE_MINUTES:-2000}
+private_repos=()
+
 problems=0
 printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' REPO VIS RULE GUARD AGENTS LABELS DIRECT ISSUES
 while IFS=$'\t' read -r repo vis default; do
+  [ "$vis" = public ] || private_repos+=("$repo")
 
   rule=-
   if [ "$vis" = public ]; then
@@ -123,6 +132,38 @@ while IFS=$'\t' read -r repo vis default; do
   printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$agents" "$labels" "$direct" "$issues"
 done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
   --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
+
+# Actions minutes used this month by private repos. Windows minutes count
+# double and macOS minutes ten times against the free minutes.
+year=$(date -u +%Y)
+month=$((10#$(date -u +%m)))
+if usage=$(gh api "organizations/$ORG/settings/billing/usage?year=$year&month=$month" 2>/dev/null); then
+  private_json=$(printf '%s\n' ${private_repos[@]+"${private_repos[@]}"} | jq -R 'select(length > 0)' | jq -s .)
+  used=$(jq --argjson private "$private_json" '
+    [.usageItems[]
+      | select(.product == "actions" and .unitType == "Minutes")
+      | select(.repositoryName as $r | $private | index($r))
+      | .quantity * (if (.sku | test("macOS")) then 10 elif (.sku | test("Windows")) then 2 else 1 end)]
+    | add // 0 | ceil' <<<"$usage")
+  by_repo=$(jq -r --argjson private "$private_json" '
+    [.usageItems[]
+      | select(.product == "actions" and .unitType == "Minutes")
+      | select(.repositoryName as $r | $private | index($r))]
+    | group_by(.repositoryName)
+    | map("\(.[0].repositoryName) \(map(.quantity) | add | ceil)") | join(", ")' <<<"$usage")
+  percent=$((used * 100 / FREE_MINUTES))
+  echo
+  echo "Actions minutes this month (private repos): $used of $FREE_MINUTES free ($percent%)${by_repo:+: $by_repo}"
+  if [ "$percent" -ge 90 ]; then
+    echo "  Nearly out. At 100% the workflows stop until the 1st (budgets are \$0, so nothing is charged)."
+    problems=$((problems + 1))
+  elif [ "$percent" -ge 75 ]; then
+    echo "  Over 75%: check which repo is using them (above), and whether its CI runs more often than it needs to."
+  fi
+else
+  echo
+  echo "Actions minutes: couldn't read the billing usage (it needs an org owner's token)."
+fi
 
 echo
 echo "Looked back $days days. Problems found: $problems"
