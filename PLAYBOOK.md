@@ -47,9 +47,9 @@ the rules is in [guardrails](guardrails/README.md).
    `--public` repo also gets GitHub's own `Protect main` rule.
 3. **Member:** fill in the README and start working (scenario 4).
 
-Limit repo creation to owners (*Org settings > Member privileges > Repository
-creation*, both boxes off), so every repo starts with the guardrails and its
-owners stay its only approvers. A member who needs a repo asks an owner.
+Only owners can create repos (*Org settings > Member privileges > Repository
+creation* is off for members), so every repo starts with the guardrails and
+the owners stay its only approvers. A member who needs a repo asks an owner.
 
 ## 3. Cloning a repo for the first time
 

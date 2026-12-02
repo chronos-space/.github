@@ -231,10 +231,10 @@ on private repos for free, so they're the real backstop.
 - **Owners:** keep this to two trusted people (so we're never locked out).
   Owners are admins of every repo, so they're the default approvers.
 - **Base permission for members:** Read (already set).
-- **Repo creation:** let only owners create repos ("Repository creation" in the
-  org's member privileges), and create them with `new-repo.sh`. Otherwise a
-  member's own repo skips the template, and its creator becomes an admin, which
-  makes them an approver there.
+- **Repo creation:** only owners can create repos (already set, under
+  "Repository creation" in the org's member privileges), with `new-repo.sh`.
+  Otherwise a member's own repo would skip the template, and its creator would
+  become an admin, which makes them an approver there.
 - **Write access:** per project, through a team, only for the people actively
   building it (`new-repo.sh NAME --private --team SLUG`). Writers can push
   branches and open pull requests; their merges count only once an approver
