@@ -7,7 +7,8 @@
 # Every repo starts from chronos-space/project-template, which brings the
 # main-guard, pr-approval and secret-scan workflows, gitleaks rules and a safe
 # .gitignore. Public repos also get the "Protect main" ruleset, which GitHub
-# enforces. --team gives that org team write access (repeat it for more teams).
+# enforces, with the repo's admins as code owners (the only ones whose
+# approval counts). --team gives that org team write access (repeat it).
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
@@ -66,7 +67,8 @@ done
 
 if [ "$visibility" = public ]; then
   "$HERE/protect-main.sh" "$name"
-  rule="GitHub only lets approved pull requests into main (Protect main ruleset)"
+  "$HERE/sync-codeowners.sh" --merge "$name"
+  rule="GitHub only lets pull requests approved by a repo admin into main (Protect main ruleset + CODEOWNERS)"
 else
   rule="main-guard undoes direct pushes and unapproved merges on main"
 fi

@@ -35,7 +35,9 @@ cover for each other.
 
 **Public repos** also get the server-side `Protect main` ruleset and GitHub's
 own secret scanning with push protection. Those are enforced by GitHub, so
-public repos are fully covered.
+public repos are fully covered: direct pushes are rejected, and the merge
+button stays disabled until one of the repo's admins approves (they're its
+code owners, see [Approvals](#approvals)). `main-guard` steps aside there.
 
 Every new repo gets the workflows automatically, because it's created from
 [`project-template`](https://github.com/chronos-space/project-template).
@@ -47,7 +49,7 @@ git switch -c my-change        # 1. work on a branch, never on main
 git commit -am "..."           # 2. commit (the hooks check for secrets)
 git push -u origin my-change   # 3. push the branch
 gh pr create                   # 4. open a pull request
-                               # 5. an approver approves it ("approval" turns green)
+                               # 5. a repo admin approves it ("approval" turns green)
                                # 6. merge on GitHub
 git switch main && git pull    # 7. update your local main
 ```
@@ -151,13 +153,27 @@ of one repo instead, set a repo variable:
 gh variable set MAIN_GUARD_APPROVERS --body "alice, bob" -R chronos-space/REPO
 ```
 
+**On public repos GitHub enforces the same rule itself.** The `Protect main`
+ruleset requires a review from a **code owner**, and each public repo's
+`.github/CODEOWNERS` lists exactly its admins. After changing who's admin on a
+public repo, update the file (it goes through a pull request, which an owner
+can merge straight away with `--merge`):
+
+```bash
+./scripts/sync-codeowners.sh REPO --merge
+```
+
+`audit.sh` shows `CODEOWNERS` in the RULE column when a public repo's file
+doesn't match its admins.
+
 If someone else merges a pull request without that approval, `main-guard`
 treats it like a direct push: it moves the commits to a rescue branch, moves
 `main` back, and opens an issue asking for a new pull request.
 
 So nobody gets caught out, the **`pr-approval` workflow** puts an `approval`
-status on every pull request: yellow ("Needs an approval from @...") until an
-approver approves the latest commit, then green. Without paid branch
+status on every pull request: yellow ("Needs approval from another reviewer to
+ensure code quality and security") until an approver approves the latest
+commit, then green ("Approved. Ready to merge."). It never names the approvers. Without paid branch
 protection, GitHub can't grey out the merge button, but the status shows what
 will happen.
 
@@ -252,9 +268,10 @@ All from a clone of this repo:
 | Command | What it does |
 |---|---|
 | `./scripts/new-repo.sh NAME --private [--team SLUG]` | New private repo from the template (all three workflows included), optionally giving a team write access |
-| `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset |
+| `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset, with the repo's admins as code owners |
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the workflows in an existing repo, through a pull request |
 | `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
+| `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners (the only approvals GitHub accepts there) |
 | `./scripts/audit.sh` | Checks every repo against all of the above |
 | `./scripts/setup-laptop.sh` | Installs gitleaks and the git hooks on this machine (everyone, not just owners) |
 
@@ -277,7 +294,7 @@ change them, change them there (through a pull request), then run
 | Read access plus forks for contributors | GitHub permissions | Free | **Recommended** for students and outside contributors. Real enforcement. |
 | Org-wide watchdog bot (GitHub App or token, on a schedule or webhook) | A bot we host | Free, but needs a token and hosting | Next step if anyone starts tampering with the workflows. |
 | Server-side pre-receive hooks | — | GitHub Enterprise Server only | Not possible on GitHub.com. |
-| `CODEOWNERS`, required reviews, signed commits | — | — | Not enforced on private repos on Free, so no effect. (Approvals are covered by `main-guard` instead.) |
+| `CODEOWNERS`, required reviews, signed commits | GitHub, public repos only | Free | **Built for public repos** (code owners = repo admins). Not enforced on private repos on Free; `main-guard` covers approvals there. |
 | Moving to GitLab or a self-hosted Gitea | Another platform | Free tiers exist | Not worth leaving GitHub over this. |
 
 ## Things to know
