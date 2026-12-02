@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+# Tests for the guardrails git hooks and their installer.
+#
+# Everything runs in a throwaway HOME with local bare repos standing in for
+# GitHub, so your own git config and repos are never touched. The secret-scan
+# tests need gitleaks; without it they're skipped (CI installs it).
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+
+export HOME="$T/home"
+mkdir -p "$HOME"
+unset XDG_CONFIG_HOME GIT_CONFIG_GLOBAL GIT_DIR GIT_WORK_TREE CHRONOS_ALLOW_MAIN CHRONOS_SKIP_SECRET_SCAN
+export GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
+
+git config --global init.defaultBranch main
+git config --global advice.detachedHead false
+# github.com URLs for both orgs resolve to local bare repos.
+mkdir -p "$T/remotes/chronos-space" "$T/remotes/other-org"
+git config --global url."$T/remotes/chronos-space/".insteadOf "git@github.com:chronos-space/"
+git config --global url."$T/remotes/other-org/".insteadOf "git@github.com:other-org/"
+
+HOOKS="$HOME/.config/git/chronos-guardrails/hooks"
+pass=0
+fail=0
+skip=0
+
+ok() { pass=$((pass + 1)); printf 'ok    %s\n' "$1"; }
+not_ok() {
+  fail=$((fail + 1))
+  printf 'FAIL  %s\n' "$1"
+  [ -s "$T/out" ] && sed 's/^/      | /' "$T/out"
+}
+skipped() { skip=$((skip + 1)); printf 'skip  %s\n' "$1"; }
+check() { # name, then a test command
+  local name=$1
+  shift
+  if "$@"; then ok "$name"; else : >"$T/out"; not_ok "$name"; fi
+}
+expect_success() {
+  local name=$1
+  shift
+  if "$@" >"$T/out" 2>&1; then ok "$name"; else not_ok "$name"; fi
+}
+expect_failure() { # name, expected message, command
+  local name=$1 pattern=$2
+  shift 2
+  if "$@" >"$T/out" 2>&1; then
+    not_ok "$name (it was allowed)"
+  elif grep -q -- "$pattern" "$T/out"; then
+    ok "$name"
+  else
+    not_ok "$name (failed with an unexpected message)"
+  fi
+}
+new_repo() { # org name -> clone in $T/work/org-name, cwd set to it
+  git init -q --bare "$T/remotes/$1/$2.git"
+  git clone -q "git@github.com:$1/$2.git" "$T/work/$1-$2" 2>/dev/null
+  cd "$T/work/$1-$2" || exit 1
+}
+change() { printf '%s\n' "$RANDOM" >>file.txt && git add -A; }
+fake_aws_key() { # AKIA + 16 random base32 characters, without an endless pipe
+  local alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 key=AKIA _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+    key="$key${alphabet:$((RANDOM % 32)):1}"
+  done
+  printf '%s\n' "$key"
+}
+
+have_gitleaks=0
+command -v gitleaks >/dev/null 2>&1 && have_gitleaks=1
+# Branch-rule tests shouldn't depend on gitleaks.
+[ $have_gitleaks = 1 ] || export CHRONOS_SKIP_SECRET_SCAN=1
+
+echo "== install"
+expect_success "installer runs" "$ROOT/scripts/install-hooks.sh"
+check "hooks folder has pre-commit, pre-push and passthroughs" \
+  test -x "$HOOKS/pre-commit" -a -x "$HOOKS/pre-push" -a -x "$HOOKS/post-checkout" -a -f "$HOOKS/_lib.sh"
+expect_success "installer is safe to re-run" "$ROOT/scripts/install-hooks.sh"
+check "hooks can't be overwritten by other tools" test ! -w "$HOOKS/pre-push"
+check "no push-to-checkout hook (its presence changes git's behavior)" test ! -e "$HOOKS/push-to-checkout"
+
+echo "== which remote URLs count as chronos-space"
+# shellcheck source=../hooks/_lib.sh
+in_scope() { (. "$HOOKS/_lib.sh" && chronos_url_in_scope "$1"); }
+not_in_scope() { ! in_scope "$1"; }
+for url in git@github.com:chronos-space/app.git https://github.com/chronos-space/app \
+  ssh://git@github.com/chronos-space/app.git https://me@github.com/chronos-space/app.git \
+  git@github-work:chronos-space/app.git https://github.com/Chronos-Space/app.git; do
+  check "rules apply to $url" in_scope "$url"
+done
+for url in https://github.com/other-org/app.git git@github.com:chronos-space-fork/app.git \
+  https://github.com/someone/chronos-space.git; do
+  check "rules don't apply to $url" not_in_scope "$url"
+done
+mkdir -p "$T/urls" && cd "$T/urls" && git init -q
+for url in git@github-work:chronos-space/app.git https://me@github.com/chronos-space/app.git \
+  https://github.com/Chronos-Space/app.git ssh://git@github.com/chronos-space/app.git; do
+  git remote remove origin 2>/dev/null
+  git remote add origin "$url"
+  check "hooks switch on for $url" test "$(git config core.hooksPath)" = "$HOOKS"
+done
+
+echo "== chronos-space repo"
+new_repo chronos-space app
+check "hooks are active in a chronos-space repo" test "$(git config core.hooksPath)" = "$HOOKS"
+change
+expect_success "first commit of a new repo may go on main" git commit -qm init
+expect_success "first push that creates main is allowed" git push -q origin main
+change
+expect_failure "commit on main is blocked" "committing directly on 'main'" git commit -qm two
+expect_success "CHRONOS_ALLOW_MAIN=1 lets you commit on main" env CHRONOS_ALLOW_MAIN=1 git commit -qm two
+expect_failure "push to main is blocked" "pushing directly to 'main'" git push -q origin main
+expect_failure "deleting main on the remote is blocked" "delete 'main'" git push -q origin :main
+git reset -q --hard origin/main
+git switch -q -c feature
+change
+expect_success "commit on a branch is allowed" git commit -qm feature
+expect_success "push of a branch is allowed" git push -q -u origin feature
+expect_failure "pushing a branch onto main is blocked" "pushing directly to 'main'" git push -q origin feature:main
+expect_failure "push to main through a plain URL is blocked" "pushing directly to 'main'" \
+  git push -q "git@github.com:chronos-space/app.git" feature:main
+git config chronos.guard.protected "main release"
+git push -q origin feature:release >/dev/null 2>&1 || true
+change
+git commit -qm more >/dev/null 2>&1
+expect_failure "extra protected branches from config are blocked" "pushing directly to 'release'" \
+  git push -q origin feature:release
+git config --unset chronos.guard.protected
+
+echo "== other repos"
+new_repo other-org lib
+check "hooks are not active in other orgs' repos" test -z "$(git config core.hooksPath || true)"
+change
+git commit -qm init >/dev/null
+change
+expect_success "commit on main in another org's repo is untouched" git commit -qm two
+
+echo "== the repo's own hooks keep working"
+cd "$T/work/chronos-space-app" || exit 1
+git switch -q feature
+cat >.git/hooks/pre-push <<EOF
+#!/bin/sh
+echo "args: \$*" >"$T/chained-pre-push"
+cat >>"$T/chained-pre-push"
+EOF
+chmod +x .git/hooks/pre-push
+git switch -q -c feature2
+change
+git commit -qm f2 >/dev/null
+expect_success "push still works with a repo pre-push hook" git push -q origin feature2
+check "repo pre-push hook ran with the push's arguments" grep -q '^args: origin ' "$T/chained-pre-push"
+check "repo pre-push hook got the refs on stdin" grep -q 'refs/heads/feature2' "$T/chained-pre-push"
+printf '#!/bin/sh\necho "repo hook says no" >&2\nexit 1\n' >.git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+change
+expect_failure "a failing repo pre-commit hook still stops the commit" "repo hook says no" git commit -qm nope
+rm .git/hooks/pre-commit .git/hooks/pre-push
+git reset -q --hard
+
+echo "== Git LFS hooks are kept"
+mkdir -p "$T/fakebin"
+cat >"$T/fakebin/git-lfs" <<EOF
+#!/bin/sh
+echo "lfs \$*" >>"$T/lfs-calls"
+cat >/dev/null
+EOF
+chmod +x "$T/fakebin/git-lfs"
+mkdir -p assets
+echo '*.bin filter=lfs diff=lfs merge=lfs -text' >assets/.gitattributes
+git add assets/.gitattributes
+git commit -qm lfs >/dev/null
+expect_success "push in an LFS repo works" env PATH="$T/fakebin:$PATH" git push -q origin feature2
+check "git lfs pre-push was called (LFS rules in a subfolder)" grep -q '^lfs pre-push origin ' "$T/lfs-calls"
+git rm -q assets/.gitattributes
+git commit -qm no-lfs >/dev/null
+
+echo "== secrets"
+if [ $have_gitleaks = 1 ]; then
+  key=$(fake_aws_key)
+  git switch -q -c secrets origin/main
+  printf 'clean = true\n' >settings.txt
+  git add settings.txt
+  expect_success "clean commit passes the secret scan" git commit -qm clean
+  printf 'aws_access_key_id = %s\n' "$key" >creds.txt
+  git add creds.txt
+  expect_failure "commit with a secret is blocked" "looks like a secret in this commit" git commit -qm leak
+  expect_success "CHRONOS_SKIP_SECRET_SCAN=1 skips the scan" env CHRONOS_SKIP_SECRET_SCAN=1 git commit -qm leak
+  expect_failure "push of a commit with a secret is blocked" "looks like a secret in the commits you're pushing" \
+    git push -q -u origin secrets
+  git reset -q --hard HEAD~1
+  expect_success "push without the secret is allowed" git push -q -u origin secrets
+  # A secret typed while resolving a merge conflict.
+  git switch -q -c conflict-a secrets
+  printf 'value = a\n' >conflict.txt && git add conflict.txt && git commit -qm a
+  git switch -q -c conflict-b secrets
+  printf 'value = b\n' >conflict.txt && git add conflict.txt && git commit -qm b
+  git merge -q conflict-a >/dev/null 2>&1
+  printf 'value = b\naws_access_key_id = %s\n' "$(fake_aws_key)" >conflict.txt
+  git add conflict.txt
+  git commit -q --no-verify -m "Merge conflict-a" >/dev/null
+  expect_failure "secret added while resolving a merge conflict is blocked" \
+    "looks like a secret in the commits you're pushing" git push -q -u origin conflict-b
+  gl_dir=$(dirname "$(command -v gitleaks)")
+  case $gl_dir in
+    /usr/bin | /bin) skipped "missing gitleaks blocks commits (gitleaks is in $gl_dir)" ;;
+    *)
+      no_gl_path=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vx "$gl_dir" | paste -sd: -)
+      change
+      expect_failure "missing gitleaks blocks commits" "gitleaks isn't installed" env PATH="$no_gl_path" git commit -qm x
+      git reset -q --hard
+      ;;
+  esac
+else
+  for t in "clean commit passes" "commit with a secret is blocked" "push with a secret is blocked"; do
+    skipped "$t (gitleaks not installed)"
+  done
+  change
+  expect_failure "missing gitleaks blocks commits" "gitleaks isn't installed" env -u CHRONOS_SKIP_SECRET_SCAN git commit -qm x
+  git reset -q --hard
+fi
+
+echo "== global mode"
+expect_success "installer --global runs" "$ROOT/scripts/install-hooks.sh" --global
+cd "$T/work/other-org-lib" || exit 1
+check "hooks run in other repos in --global mode" test "$(git config core.hooksPath)" = "$HOOKS"
+change
+expect_success "...but don't enforce rules outside chronos-space" git commit -qm three
+cd "$T/work/chronos-space-app" || exit 1
+git switch -q main
+change
+expect_failure "rules still apply in chronos-space repos" "committing directly on 'main'" git commit -qm four
+git reset -q --hard
+expect_success "switching back to the default mode works" "$ROOT/scripts/install-hooks.sh"
+check "global core.hooksPath was removed again" test -z "$(git config --global core.hooksPath || true)"
+
+echo "== uninstall"
+expect_success "uninstaller runs" "$ROOT/scripts/uninstall-hooks.sh"
+check "hooks are no longer active" test -z "$(git config core.hooksPath || true)"
+check "hooks folder is gone" test ! -e "$HOOKS"
+
+echo "== an existing global hooks folder keeps working"
+mkdir -p "$T/myhooks"
+printf '#!/bin/sh\necho ran >>"%s"\n' "$T/myhooks-ran" >"$T/myhooks/pre-commit"
+chmod +x "$T/myhooks/pre-commit"
+git config --global core.hooksPath "$T/myhooks"
+expect_success "installer runs next to an existing global hooks folder" "$ROOT/scripts/install-hooks.sh"
+cd "$T/work/chronos-space-app" || exit 1
+git switch -q feature
+change
+expect_success "commit on a branch in a chronos-space repo" git commit -qm mine
+check "...still ran the existing global pre-commit hook" test -s "$T/myhooks-ran"
+check "...with our hooks active there too" test "$(git config core.hooksPath)" = "$HOOKS"
+expect_failure "...and our rules still apply" "committing directly on 'main'" sh -c 'git switch -q main && echo x >>file.txt && git commit -qam x'
+git reset -q --hard
+expect_success "uninstaller runs" "$ROOT/scripts/uninstall-hooks.sh"
+check "the existing global hooks folder is set again" test "$(git config --global core.hooksPath)" = "$T/myhooks"
+
+echo
+echo "passed: $pass  failed: $fail  skipped: $skip"
+[ "$fail" -eq 0 ]

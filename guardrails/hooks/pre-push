@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Chronos guardrails: stop pushes to main (and deleting it), and pushes whose
+# commits contain secrets. Then run the repo's own pre-push hook, if any.
+#
+# Git passes the remote name and URL as arguments, and one line per ref on
+# stdin: <local ref> <local sha> <remote ref> <remote sha>
+HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=_lib.sh
+. "$HOOK_DIR/_lib.sh"
+
+remote_name=$1
+remote_url=$2
+input=$(cat)
+
+if chronos_remote_in_scope "$remote_name" "$remote_url"; then
+  while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$local_ref" ] || continue
+
+    branch=
+    case $remote_ref in
+      refs/heads/*) branch=${remote_ref#refs/heads/} ;;
+    esac
+
+    if [ -n "$branch" ] && chronos_is_protected "$branch" &&
+      [ "${CHRONOS_ALLOW_MAIN:-}" != 1 ]; then
+      if chronos_is_zero "$local_sha"; then
+        chronos_block "You're trying to delete '$branch' on $remote_name. That isn't allowed."
+      elif ! chronos_is_zero "$remote_sha"; then
+        chronos_block "You're pushing directly to '$branch' on $remote_name." \
+          "Push a branch and open a pull request instead:" \
+          "  git switch -c my-change            # keeps your commits" \
+          "  git push -u $remote_name my-change" \
+          "  gh pr create" \
+          "Then put your local $branch back in sync:" \
+          "  git branch -f $branch $remote_name/$branch"
+      fi
+      # Remote sha all zeros: the branch doesn't exist there yet, which is
+      # the first push of a brand-new repo. That's allowed.
+    fi
+
+    chronos_is_zero "$local_sha" && continue
+    if chronos_is_zero "$remote_sha" || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+      # New branch: scan only the commits the remote doesn't have yet.
+      chronos_scan_commits "$local_sha --not --remotes=$remote_name"
+    else
+      chronos_scan_commits "$remote_sha..$local_sha"
+    fi
+  done <<EOF
+$input
+EOF
+fi
+
+chronos_chain_stdin "$input" pre-push "$@"

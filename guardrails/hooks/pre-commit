@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Chronos guardrails: stop commits made directly on main, and commits that
+# contain secrets. Then run the repo's own pre-commit hook, if any.
+HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=_lib.sh
+. "$HOOK_DIR/_lib.sh"
+
+if chronos_repo_in_scope; then
+  branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null)
+
+  # A repo's very first commit (no HEAD yet) may go on main.
+  if [ -n "$branch" ] && chronos_is_protected "$branch" &&
+    git rev-parse --verify --quiet HEAD >/dev/null 2>&1 &&
+    [ "${CHRONOS_ALLOW_MAIN:-}" != 1 ]; then
+    chronos_block "You're committing directly on '$branch'." \
+      "Changes reach $branch through pull requests. Move to a new branch first:" \
+      "  git switch -c my-change" \
+      "Your staged changes come with you. Then commit again."
+  fi
+
+  chronos_scan_staged
+fi
+
+chronos_chain pre-commit "$@"

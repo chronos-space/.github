@@ -1,0 +1,245 @@
+# Playbook
+
+What happens, step by step, in the situations that come up as Chronos Space
+grows. Who does what is marked: **owner** (an org owner), **member** (anyone
+working on a project), **automatic** (nobody has to do anything).
+
+The scripts live in this repo, in [`scripts/`](scripts). The reasoning behind
+the rules is in [guardrails](guardrails/README.md).
+
+## Roles
+
+| Role | Can | Set up by |
+|---|---|---|
+| Owner | Everything. Admin of every repo, so an approver everywhere | Org settings > People |
+| Member, on a project team | Read every repo; push branches to their team's repos and open pull requests. Their merges count once an approver has approved | `new-repo.sh --team`, or the team's page |
+| Member, no team | Read every repo | Inviting them to the org |
+| Student or outside contributor | Read the repos they're given; contribute from a fork | Org settings > People, or the repo's Collaborators page |
+
+## 1. A new member joins
+
+1. **Owner:** invite them under *Org settings > People > Invite member*, as a
+   Member. Add them to their project's team (*Teams > the team > Add a
+   member*).
+2. **Member:** accept the invitation, then set up their laptop once:
+
+   ```bash
+   git clone https://github.com/chronos-space/.github.git chronos-space-.github
+   cd chronos-space-.github
+   ./scripts/setup-laptop.sh
+   ```
+
+3. **Automatic:** from then on, every chronos-space repo they clone has the
+   hooks switched on.
+
+## 2. Starting a new project
+
+1. **Owner:** create the team if it's new (*Org settings > Teams > New team*,
+   e.g. `fyp-smart-irrigation`), then the repo:
+
+   ```bash
+   ./scripts/new-repo.sh smart-irrigation --private --team fyp-smart-irrigation \
+     --description "Final-year project: soil sensors and a scheduling app" --clone
+   ```
+
+2. **Automatic:** the repo starts from `project-template` with all three
+   workflows, deletes merged branches, and gives the team write access. A
+   `--public` repo also gets GitHub's own `Protect main` rule.
+3. **Member:** fill in the README and start working (scenario 4).
+
+Only owners can create repos (*Org settings > Member privileges > Repository
+creation* is off for members), so every repo starts with the guardrails and
+the owners stay its only approvers. A member who needs a repo asks an owner.
+
+## 3. Cloning a repo for the first time
+
+```bash
+gh repo clone chronos-space/smart-irrigation
+# or: git clone git@github.com:chronos-space/smart-irrigation.git
+```
+
+**Automatic:** the hooks switch on by themselves, because the remote is in
+chronos-space. To check: `git config core.hooksPath` prints a path ending in
+`chronos-guardrails/hooks`. No per-repo step.
+
+## 4. Everyday change
+
+1. **Member:**
+
+   ```bash
+   git switch main && git pull
+   git switch -c feature/login-form
+   # ...work, commit...
+   git push -u origin feature/login-form
+   gh pr create
+   ```
+
+2. **Automatic:** the pull request gets a yellow `approval` status ("Needs an
+   approval from @..."), and `secret-scan` checks the commits.
+3. **Approver:** reviews it and approves (*Files changed > Review changes >
+   Approve*). The status turns green.
+4. **Member or approver:** merges it (*Squash and merge*).
+5. **Automatic:** `main-guard` sees an approved pull request and does nothing.
+
+If the member pushes more commits after the approval, it goes stale and the
+status turns yellow again until an approver approves the new commits.
+
+## 5. An owner's own change
+
+Same as scenario 4, but the owner can merge their own pull request without
+waiting for an approval (GitHub doesn't let anyone approve their own). The
+status says "Opened by approver @..., who can merge it". Owners still go
+through a pull request: the hooks and `main-guard` apply to them too.
+
+## 6. Someone commits on `main` by mistake
+
+**Automatic:** the hook stops the commit:
+
+```
+[chronos-guard] BLOCKED: You're committing directly on 'main'.
+```
+
+**Member:** move the work to a branch and carry on:
+
+```bash
+git switch -c feature/my-change    # your uncommitted changes come along
+git commit -am "..."
+```
+
+If commits already landed on local `main` (the hook was skipped), move them to
+a branch and reset `main`:
+
+```bash
+git branch feature/my-change       # keeps the commits on a branch
+git reset --hard origin/main       # puts local main back
+git switch feature/my-change
+```
+
+## 7. Someone pushes to `main` anyway
+
+This happens without the hooks, with `--no-verify`, or with the web editor.
+
+1. **Automatic, within about a minute:** `main-guard` saves the commits on a
+   `rescue/main-<date>-<sha>` branch, moves `main` back, and opens an issue
+   that mentions the person and links the rescue branch.
+2. **Member:** opens a pull request from the rescue branch (the issue has the
+   link), and resets their local `main` (the issue has the commands).
+3. **Approver:** reviews and merges it as usual.
+
+Nothing is lost.
+
+## 8. Someone merges without an approval
+
+1. **Automatic, within about a minute:** same as scenario 7. The commits go to
+   a rescue branch, `main` moves back, and an issue explains that the pull
+   request needed an approval.
+2. **Member:** opens a new pull request from the rescue branch (a merged pull
+   request can't be reopened) and waits for the green `approval` status.
+
+## 9. A secret gets committed
+
+- **Before it's pushed (automatic):** the hook stops the commit and shows the
+  file and line. **Member:** move the value to an environment variable or an
+  ignored `.env` file, then commit again.
+- **If it gets pushed anyway (automatic):** `secret-scan` fails on that push
+  and the pull request. If it reached `main`, an issue is opened.
+- **Member and owner:** **rotate the secret.** Revoke it with whoever issued
+  it and make a new one. Deleting it from git doesn't make it safe again.
+
+## 10. A student or outside contributor helps on one project
+
+They work from a fork, so they can't push to our repo at all. GitHub enforces
+that, for free.
+
+1. **Owner, once for the org:**
+   - Turn on *Org settings > Member privileges > Allow forking of private
+     repositories*.
+   - Turn on *Org settings > Actions > General > Run workflows from fork pull
+     requests* (private repos), without write tokens or secrets, so
+     `secret-scan` runs on their pull requests.
+2. **Owner, per person:** give them **Read** on the repo (as a member with no
+   team, or as an outside collaborator on that repo).
+3. **Student:** set up their laptop (scenario 1), then:
+
+   ```bash
+   gh repo fork chronos-space/smart-irrigation --clone
+   cd smart-irrigation
+   git remote -v    # "upstream" points at chronos-space, so the hooks are on
+   git switch -c fix/sensor-calibration
+   # ...work, commit, push to their fork...
+   gh pr create --repo chronos-space/smart-irrigation
+   ```
+
+4. **Approver:** reviews and merges it.
+
+## 11. Open-sourcing a project
+
+1. **Owner:** scan the whole history for secrets first, since going public
+   exposes every past commit:
+
+   ```bash
+   gh repo clone chronos-space/smart-irrigation /tmp/check && gitleaks git /tmp/check
+   ```
+
+2. **Owner:** make it public (*repo Settings > Danger Zone > Change
+   visibility*), then apply GitHub's own rule:
+
+   ```bash
+   ./scripts/protect-main.sh smart-irrigation
+   ```
+
+3. **Owner:** under *Org settings > Code security > Configurations*, apply
+   "Chronos public repos" to it, which turns on GitHub's secret scanning and
+   push protection.
+
+## 12. Someone leaves
+
+1. **Owner:** remove them from the org (*People > Remove from organization*).
+   GitHub deletes their forks of our private repos.
+2. **Owner:** rotate any shared secrets they had access to.
+
+## 13. A project graduates
+
+When a startup moves to its own GitHub organization:
+
+1. **Owner:** *repo Settings > Danger Zone > Transfer ownership* to their
+   organization.
+2. The workflows go with the repo. They're free to keep, change or remove them.
+
+## 14. Weekly check (owner, about 5 minutes)
+
+```bash
+cd chronos-space-.github && git pull
+./scripts/audit.sh
+```
+
+- **`missing`, `changed` or `disabled` in the GUARD column:** run
+  `./scripts/add-guardrails.sh REPO` and merge the pull request it opens.
+- **A number in DIRECT:** look at those commits on `main`.
+- **A number in ISSUES:** read and close the guard issues once they're handled.
+  Delete `rescue/...` branches once their pull request is merged.
+
+## 15. Changing the guardrails
+
+1. **Owner:** change the workflow in
+   [`project-template`](https://github.com/chronos-space/project-template)
+   through a pull request, and merge it. New repos get the new version.
+2. **Owner:** roll it out to existing repos, which opens a pull request in
+   each:
+
+   ```bash
+   ./scripts/add-guardrails.sh smart-irrigation another-repo
+   ```
+
+3. **Owner:** merge those pull requests.
+
+## 16. Adding another approver
+
+- **For every repo:** make them an org owner. Keep owners to people you trust
+  with everything.
+- **For some repos:** give them the Admin role on those repos, or name the
+  approvers of a repo explicitly:
+
+  ```bash
+  gh variable set MAIN_GUARD_APPROVERS --body "Kronbii, alice" -R chronos-space/smart-irrigation
+  ```
