@@ -1,0 +1,7 @@
+# Scripts and hooks keep Unix line endings on every OS, so Git Bash on Windows
+# can run them even with core.autocrlf on.
+* text=auto
+*.sh text eol=lf
+guardrails/hooks/* text eol=lf
+*.ps1 text eol=crlf
+*.png binary

@@ -4,6 +4,7 @@
 HOOK_DIR=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=_lib.sh
 . "$HOOK_DIR/_lib.sh"
+chronos_maybe_update
 
 if chronos_repo_in_scope; then
   branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null)

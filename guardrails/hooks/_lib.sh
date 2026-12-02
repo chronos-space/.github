@@ -14,7 +14,29 @@ CHRONOS_DEFAULT_SCOPE='(^|[/:])chronos-space/'
 # Override with: git config --global chronos.guard.protected 'main release'
 CHRONOS_DEFAULT_PROTECTED='main master'
 
+# gitleaks installed by scripts/setup-laptop.sh lives next to the hooks, so
+# they find it even when it isn't on your PATH. One on your PATH comes first.
+if [ -n "${HOOK_DIR:-}" ] && [ -d "$HOOK_DIR/../bin" ]; then
+  PATH="$PATH:$(cd "$HOOK_DIR/../bin" && pwd)"
+fi
+
 chronos_say() { printf '[chronos-guard] %s\n' "$*" >&2; }
+
+# Once a day, update the hooks from chronos-space/.github in the background
+# (see _update.sh). It never slows down or fails the git command.
+# Turn it off with: git config --global chronos.guard.autoUpdate false
+chronos_maybe_update() {
+  local stamp now last
+  [ -n "${HOOK_DIR:-}" ] && [ -f "$HOOK_DIR/_update.sh" ] || return 0
+  [ "$(git config --get chronos.guard.autoUpdate 2>/dev/null)" = false ] && return 0
+  stamp="$(dirname "$HOOK_DIR")/last-update-check"
+  now=$(date +%s)
+  last=$(cat "$stamp" 2>/dev/null || true)
+  case $last in '' | *[!0-9]*) last=0 ;; esac
+  [ $((now - last)) -ge 86400 ] || return 0
+  printf '%s\n' "$now" >"$stamp" 2>/dev/null || return 0
+  (bash "$HOOK_DIR/_update.sh" </dev/null >/dev/null 2>&1 &)
+}
 
 # Print a message box and stop the git command.
 chronos_block() {

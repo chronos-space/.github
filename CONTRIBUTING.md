@@ -17,19 +17,23 @@ committing secrets, before anything leaves your laptop. They only switch on in
 chronos-space repos; your other projects aren't affected. You need git 2.36 or
 newer.
 
+**macOS or Linux** (in a terminal):
+
 ```bash
-git clone https://github.com/chronos-space/.github.git chronos-space-.github
-cd chronos-space-.github
-./scripts/setup-laptop.sh
+curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
+```
+
+**Windows** (in PowerShell; it installs Git for Windows first if you don't have it):
+
+```powershell
+irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
 ```
 
 This installs [gitleaks](https://github.com/gitleaks/gitleaks) (the secret
-scanner) if you don't have it, then the hooks. On Windows, use Git Bash, and
-run `scoop install gitleaks` first. Every chronos-space repo you clone after
-that is covered automatically.
-
-To update the hooks later: `git pull && ./scripts/setup-laptop.sh`. Details are
-in [guardrails](https://github.com/chronos-space/.github/tree/main/guardrails).
+scanner) if you don't have it, then the hooks. Every chronos-space repo on your
+laptop is covered, including ones you cloned before. The hooks update
+themselves once a day, so you never need to run it again. Details are in
+[guardrails](https://github.com/chronos-space/.github/tree/main/guardrails).
 
 ## Workflow
 

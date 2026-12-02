@@ -4,11 +4,15 @@
 # Everything runs in a throwaway HOME with local bare repos standing in for
 # GitHub, so your own git config and repos are never touched. The secret-scan
 # tests need gitleaks; without it they're skipped (CI installs it).
+# shellcheck disable=SC2031 # _lib.sh, sourced in subshells below, extends PATH there
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+# Git for Windows wants C:/... paths, not Git Bash's /tmp/...
+if command -v cygpath >/dev/null 2>&1; then T=$(cygpath -m "$T"); fi
+trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT
+case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
 
 export HOME="$T/home"
 mkdir -p "$HOME"
@@ -19,12 +23,15 @@ export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 
 git config --global init.defaultBranch main
 git config --global advice.detachedHead false
+# The daily auto-update would fetch from GitHub; it gets its own tests below.
+git config --global chronos.guard.autoUpdate false
 # github.com URLs for both orgs resolve to local bare repos.
 mkdir -p "$T/remotes/chronos-space" "$T/remotes/other-org"
 git config --global url."$T/remotes/chronos-space/".insteadOf "git@github.com:chronos-space/"
 git config --global url."$T/remotes/other-org/".insteadOf "git@github.com:other-org/"
 
-HOOKS="$HOME/.config/git/chronos-guardrails/hooks"
+CG="$HOME/.config/git/chronos-guardrails"
+HOOKS="$CG/hooks"
 pass=0
 fail=0
 skip=0
@@ -79,9 +86,14 @@ command -v gitleaks >/dev/null 2>&1 && have_gitleaks=1
 echo "== install"
 expect_success "installer runs" "$ROOT/scripts/install-hooks.sh"
 check "hooks folder has pre-commit, pre-push and passthroughs" \
-  test -x "$HOOKS/pre-commit" -a -x "$HOOKS/pre-push" -a -x "$HOOKS/post-checkout" -a -f "$HOOKS/_lib.sh"
+  test -x "$HOOKS/pre-commit" -a -x "$HOOKS/pre-push" -a -x "$HOOKS/post-checkout" -a -f "$HOOKS/_lib.sh" -a -f "$HOOKS/_update.sh"
+check "the installed version is recorded" test -s "$CG/installed-from" -a -s "$CG/last-update-check"
 expect_success "installer is safe to re-run" "$ROOT/scripts/install-hooks.sh"
-check "hooks can't be overwritten by other tools" test ! -w "$HOOKS/pre-push"
+if [ $windows = 1 ]; then
+  skipped "hooks can't be overwritten by other tools (Windows ignores the read-only bits)"
+else
+  check "hooks can't be overwritten by other tools" test ! -w "$HOOKS/pre-push"
+fi
 check "no push-to-checkout hook (its presence changes git's behavior)" test ! -e "$HOOKS/push-to-checkout"
 
 echo "== which remote URLs count as chronos-space"
@@ -175,7 +187,11 @@ echo '*.bin filter=lfs diff=lfs merge=lfs -text' >assets/.gitattributes
 git add assets/.gitattributes
 git commit -qm lfs >/dev/null
 expect_success "push in an LFS repo works" env PATH="$T/fakebin:$PATH" git push -q origin feature2
-check "git lfs pre-push was called (LFS rules in a subfolder)" grep -q '^lfs pre-push origin ' "$T/lfs-calls"
+if [ $windows = 1 ]; then
+  skipped "git lfs pre-push was called (Git for Windows runs its own git-lfs.exe, not this test's fake)"
+else
+  check "git lfs pre-push was called (LFS rules in a subfolder)" grep -q '^lfs pre-push origin ' "$T/lfs-calls"
+fi
 git rm -q assets/.gitattributes
 git commit -qm no-lfs >/dev/null
 
@@ -223,6 +239,62 @@ else
   expect_failure "missing gitleaks blocks commits" "gitleaks isn't installed" env -u CHRONOS_SKIP_SECRET_SCAN git commit -qm x
   git reset -q --hard
 fi
+
+echo "== daily auto-update"
+# A local copy of this repo stands in for chronos-space/.github on GitHub.
+UP="$T/upstream"
+mkdir -p "$UP"
+cp -R "$ROOT/scripts" "$ROOT/guardrails" "$UP/"
+(cd "$UP" && git init -q && git add -A && git commit -qm v1) >/dev/null 2>&1
+git config --global chronos.guard.updateUrl "$UP"
+bump() { (cd "$UP" && printf '\n# %s\n' "$1" >>guardrails/hooks/pre-commit && git commit -qam "$1") >/dev/null 2>&1; }
+wait_for() { local _; for _ in $(seq 1 120); do "$@" && return 0; sleep 0.5; done; return 1; }
+show_log() { { echo "update.log:"; cat "$CG/update.log" 2>/dev/null; } >"$T/out"; }
+idle() { test ! -d "$CG/update.lock"; }
+
+expect_success "updating by hand works" bash "$HOOKS/_update.sh"
+check "...keeps its copy of the repo in src/" test -d "$CG/src/.git"
+check "...and records the version it installed" test "$(cat "$CG/installed-from")" = "$(git -C "$UP" rev-parse HEAD)"
+bump marker-v2
+expect_success "a new upstream version gets installed" bash "$HOOKS/_update.sh"
+check "...with the new hooks in place" grep -q marker-v2 "$HOOKS/pre-commit"
+check "...still runnable" test -x "$HOOKS/pre-commit" -a -x "$HOOKS/post-checkout"
+expect_success "nothing new upstream" bash "$HOOKS/_update.sh"
+check "...says so in the log" grep -q "Up to date" "$CG/update.log"
+
+cd "$T/work/chronos-space-app" || exit 1
+git switch -q feature
+git config --global chronos.guard.autoUpdate true
+bump marker-v3
+echo 0 >"$CG/last-update-check"
+change
+expect_success "a commit a day after the last check" git commit -qm daily
+if wait_for grep -q marker-v3 "$HOOKS/pre-commit"; then
+  ok "...updates the hooks in the background"
+else
+  show_log
+  not_ok "...updates the hooks in the background"
+fi
+wait_for idle
+bump marker-v4
+change
+expect_success "another commit the same day" git commit -qm same-day
+sleep 2
+check "...doesn't check again" sh -c "! grep -q marker-v4 '$HOOKS/pre-commit'"
+git config --global chronos.guard.autoUpdate false
+echo 0 >"$CG/last-update-check"
+change
+expect_success "a commit with autoUpdate turned off" git commit -qm off
+sleep 2
+check "...doesn't update" sh -c "! grep -q marker-v4 '$HOOKS/pre-commit'"
+git config --global chronos.guard.updateUrl "$T/does-not-exist"
+echo 0 >"$CG/last-update-check"
+check "an unreachable update source fails" sh -c "! bash '$HOOKS/_update.sh'"
+check "...says why in the log" grep -q "Couldn't" "$CG/update.log"
+check "...leaves the hooks working" test -x "$HOOKS/pre-commit"
+check "...and tries again next time" test ! -e "$CG/last-update-check"
+git config --global --unset chronos.guard.updateUrl
+wait_for idle
 
 echo "== global mode"
 expect_success "installer --global runs" "$ROOT/scripts/install-hooks.sh" --global
