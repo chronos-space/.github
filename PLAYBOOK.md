@@ -21,16 +21,12 @@ the rules is in [guardrails](guardrails/README.md).
 1. **Owner:** invite them under *Org settings > People > Invite member*, as a
    Member. Add them to their project's team (*Teams > the team > Add a
    member*).
-2. **Member:** accept the invitation, then set up their laptop once:
-
-   ```bash
-   git clone https://github.com/chronos-space/.github.git chronos-space-.github
-   cd chronos-space-.github
-   ./scripts/setup-laptop.sh
-   ```
-
-3. **Automatic:** from then on, every chronos-space repo they clone has the
-   hooks switched on.
+2. **Member:** accept the invitation, then set up their laptop once, with one
+   command:
+   - macOS or Linux: `curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash`
+   - Windows (PowerShell): `irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex`
+3. **Automatic:** from then on, every chronos-space repo on their laptop has
+   the hooks switched on, and the hooks update themselves once a day.
 
 ## 2. Starting a new project
 
@@ -229,17 +225,20 @@ cd chronos-space-.github && git pull
 
 ## 15. Changing the guardrails
 
-1. **Owner:** change the workflow in
+1. **Owner:** change it in this repo through a pull request:
+   - the guard workflows: [`.github/workflows/`](.github/workflows)
+     (`main-guard.yml`, `pr-approval.yml`, `secret-scan.yml`);
+   - the laptop hooks: [`guardrails/hooks/`](guardrails/hooks).
+
+   CI tests the hooks on Linux, macOS and Windows and lints the workflows.
+2. **Automatic, once it's merged:** every repo runs the new workflows from its
+   next push or pull request. Every laptop installs the new hooks within a
+   day, the next time someone commits or pushes.
+3. **Only if the short caller files in
    [`project-template`](https://github.com/chronos-space/project-template)
-   through a pull request, and merge it. New repos get the new version.
-2. **Owner:** roll it out to existing repos, which opens a pull request in
-   each:
-
-   ```bash
-   ./scripts/add-guardrails.sh smart-irrigation another-repo
-   ```
-
-3. **Owner:** merge those pull requests.
+   change** (rare: new triggers or permissions): change them there, then roll
+   them out with `./scripts/add-guardrails.sh REPO...` and merge those pull
+   requests.
 
 ## 16. Adding another approver
 

@@ -18,11 +18,19 @@ Set up your laptop. This installs gitleaks (if you don't have it) and our git
 hooks, which stop commits to `main` and commits containing secrets before
 anything leaves your laptop, and only in chronos-space repos:
 
+**macOS or Linux** (in a terminal):
+
 ```bash
-git clone https://github.com/chronos-space/.github.git chronos-space-.github
-cd chronos-space-.github
-./scripts/setup-laptop.sh
+curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
 ```
+
+**Windows** (in PowerShell; it installs Git for Windows first if you don't have it):
+
+```powershell
+irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
+```
+
+Run it once. The hooks update themselves once a day after that.
 
 ## For owners
 
@@ -35,4 +43,9 @@ cd chronos-space-.github
 | `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners, so only their approvals count |
 | `./scripts/audit.sh` | Checks every repo against the rules |
 
-How it all fits together, and why, is in [guardrails/README.md](guardrails/README.md).
+Owner commands run from a clone of this repo. How it all fits together, and why,
+is in [guardrails/README.md](guardrails/README.md).
+
+The guard workflows in [`.github/workflows/`](.github/workflows) (`main-guard`,
+`pr-approval`, `secret-scan`) are shared: every repo calls them, so a change
+merged here reaches all repos on their next run.

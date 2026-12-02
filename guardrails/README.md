@@ -42,6 +42,21 @@ code owners, see [Approvals](#approvals)). `main-guard` steps aside there.
 Every new repo gets the workflows automatically, because it's created from
 [`project-template`](https://github.com/chronos-space/project-template).
 
+## How changes reach every repo and laptop
+
+| What | Lives in | When it changes |
+|---|---|---|
+| The guard workflows (`main-guard`, `pr-approval`, `secret-scan`) | [`.github/workflows/`](../.github/workflows) in this repo | **Automatic.** Every repo has three short files (from `project-template`) that call these, pinned to `main`, so each repo uses the new version from its next run. |
+| The laptop hooks | [`hooks/`](hooks) in this repo | **Automatic.** Once a day, the next commit or push starts a background check; if this repo has moved on, the hooks reinstall themselves. |
+| The short caller files, `.gitleaks.toml`, `.gitattributes` | [`project-template`](https://github.com/chronos-space/project-template) | New repos get them. Existing repos only need `add-guardrails.sh` when the caller files themselves change, which is rare. |
+| The `Protect main` ruleset (public repos) | [`protect-main.json`](protect-main.json) | Run `protect-main.sh`. |
+| `CODEOWNERS` (public repos) | Generated from each repo's admins | Run `sync-codeowners.sh`. |
+
+Because the shared workflows are pinned to `main`, a change merged here is
+live in every repo at once. That's the point, and it's why `main` here is
+protected: a change needs a code owner's approval, and CI tests the hooks on
+Linux, macOS and Windows and lints the workflows first.
+
 ## Day-to-day workflow
 
 ```bash
@@ -56,20 +71,36 @@ git switch main && git pull    # 7. update your local main
 
 ## 1. Git hooks on every machine
 
-Set up once per machine, from a clone of this repo:
+Set up once per machine. **macOS or Linux** (in a terminal):
 
 ```bash
-git clone https://github.com/chronos-space/.github.git chronos-space-.github
-cd chronos-space-.github
-./scripts/setup-laptop.sh
+curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
 ```
 
+**Windows** (in PowerShell; it installs Git for Windows first if you don't have it):
+
+```powershell
+irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
+```
+
+Or, from a clone of this repo: `./scripts/setup-laptop.sh` (or
+`scripts\setup-laptop.ps1` on Windows).
+
 `setup-laptop.sh` installs [gitleaks](https://github.com/gitleaks/gitleaks) if
-it's missing (Homebrew on macOS; on Linux, the official release, checked
-against a pinned SHA-256, into `~/.local/bin` or `--bin-dir DIR`), then runs
-`install-hooks.sh`. On Windows (Git Bash) it tells you to run
-`scoop install gitleaks` first. To update the hooks later:
-`git pull && ./scripts/setup-laptop.sh`.
+it's missing (Homebrew on macOS; otherwise the official release, checked
+against a pinned SHA-256, into `~/.config/git/chronos-guardrails/bin`, where
+the hooks find it without any PATH changes), then runs `install-hooks.sh`.
+On Windows, `setup-laptop.ps1` installs Git for Windows with winget if needed,
+then runs the same script in Git Bash.
+
+**They update themselves.** Once a day, the first commit or push in a
+chronos-space repo starts a background check (it never slows the command
+down). It keeps a shallow copy of this repo in
+`~/.config/git/chronos-guardrails/src`, and reinstalls the hooks when that
+copy has moved on. The last run is logged in
+`~/.config/git/chronos-guardrails/update.log`. To update right away:
+`bash ~/.config/git/chronos-guardrails/hooks/_update.sh`. To turn it off:
+`git config --global chronos.guard.autoUpdate false`.
 
 **What they block, in chronos-space repos:**
 
@@ -115,7 +146,8 @@ update them after pulling this repo.
 
 ## 2. `main-guard` workflow
 
-Runs on GitHub on every push to `main`. If the new `main` is the merge of an
+Runs on GitHub on every push to `main` (the logic is shared, in
+[`.github/workflows/main-guard.yml`](../.github/workflows/main-guard.yml)). If the new `main` is the merge of an
 [approved](#approvals) pull request, it does nothing. Otherwise (a direct push,
 a force push, a commit made in the GitHub web editor, or a pull request merged
 without an approval) it:
@@ -275,10 +307,11 @@ All from a clone of this repo:
 | `./scripts/audit.sh` | Checks every repo against all of the above |
 | `./scripts/setup-laptop.sh` | Installs gitleaks and the git hooks on this machine (everyone, not just owners) |
 
-The workflows' source of truth is
-[`project-template`](https://github.com/chronos-space/project-template). To
-change them, change them there (through a pull request), then run
-`add-guardrails.sh` on each repo to roll the change out.
+To change a guard, change the shared workflow in
+[`.github/workflows/`](../.github/workflows) here, through a pull request. Once
+it's merged, every repo uses it. `add-guardrails.sh` is only needed for repos
+that don't have the caller files yet, or when the callers in
+[`project-template`](https://github.com/chronos-space/project-template) change.
 
 ## Options we looked at
 
@@ -308,5 +341,8 @@ change them, change them there (through a pull request), then run
   private repos. If the minutes run out, the workflows stop until the next
   month; the hooks keep working.
 - **Owners can always get around everything.** That's true on every plan.
-- **Hook tests** run in CI on Linux and macOS (`guardrails/tests/test-hooks.sh`).
-  Windows (Git Bash) should work but isn't tested yet.
+- **Hook tests** run in CI on Linux, macOS and Windows
+  (`guardrails/tests/test-hooks.sh`), along with a fresh-laptop setup on each,
+  and `actionlint` on the workflows.
+- **Line endings:** `.gitattributes` keeps scripts and hooks with LF endings,
+  so they run in Git Bash on Windows even with `core.autocrlf` on.

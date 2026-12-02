@@ -46,7 +46,11 @@ jobs:
           dir="$RUNNER_TEMP/gitleaks-bin"
           mkdir -p "$dir"
           curl -sSfL "$url" -o "$RUNNER_TEMP/gitleaks.$ext"
-          echo "$sha  $RUNNER_TEMP/gitleaks.$ext" | shasum -a 256 -c -
+          if command -v sha256sum >/dev/null; then
+            echo "$sha  $RUNNER_TEMP/gitleaks.$ext" | sha256sum -c -
+          else
+            echo "$sha  $RUNNER_TEMP/gitleaks.$ext" | shasum -a 256 -c -
+          fi
           if [ "$ext" = zip ]; then
             if command -v unzip >/dev/null; then
               unzip -q -o "$RUNNER_TEMP/gitleaks.zip" gitleaks.exe -d "$dir"
@@ -95,6 +99,8 @@ jobs:
           if command -v cygpath >/dev/null; then home=$(cygpath -m "$home"); fi
           mkdir -p "$home"
           echo "HOME=$home" >>"$GITHUB_ENV"
+          # Ubuntu runners set XDG_CONFIG_HOME, which git and our scripts honour.
+          echo "XDG_CONFIG_HOME=$home/.config" >>"$GITHUB_ENV"
           echo "CG=$home/.config/git/chronos-guardrails" >>"$GITHUB_ENV"
           HOME="$home" git config --global user.name test
           HOME="$home" git config --global user.email test@example.com
