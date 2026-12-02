@@ -33,10 +33,8 @@ chats, workshops and events, online and in person.
 ## Reporting
 
 If someone's behavior worries you, contact the maintainers at
-**CONTACT_EMAIL**. Reports are kept confidential, and you won't face any
+**[ramykronby@gmail.com](mailto:ramykronby@gmail.com)**. Reports are kept confidential, and you won't face any
 consequences for reporting in good faith.
-
-<!-- TODO before merging: replace CONTACT_EMAIL above with a real address. -->
 
 ## What happens next
 
