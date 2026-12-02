@@ -248,7 +248,8 @@ cp -R "$ROOT/scripts" "$ROOT/guardrails" "$UP/"
 (cd "$UP" && git init -q && git add -A && git commit -qm v1) >/dev/null 2>&1
 git config --global chronos.guard.updateUrl "$UP"
 bump() { (cd "$UP" && printf '\n# %s\n' "$1" >>guardrails/hooks/pre-commit && git commit -qam "$1") >/dev/null 2>&1; }
-wait_for() { local _; for _ in $(seq 1 40); do "$@" && return 0; sleep 0.5; done; return 1; }
+wait_for() { local _; for _ in $(seq 1 120); do "$@" && return 0; sleep 0.5; done; return 1; }
+show_log() { { echo "update.log:"; cat "$CG/update.log" 2>/dev/null; } >"$T/out"; }
 idle() { test ! -d "$CG/update.lock"; }
 
 expect_success "updating by hand works" bash "$HOOKS/_update.sh"
@@ -268,7 +269,12 @@ bump marker-v3
 echo 0 >"$CG/last-update-check"
 change
 expect_success "a commit a day after the last check" git commit -qm daily
-check "...updates the hooks in the background" wait_for grep -q marker-v3 "$HOOKS/pre-commit"
+if wait_for grep -q marker-v3 "$HOOKS/pre-commit"; then
+  ok "...updates the hooks in the background"
+else
+  show_log
+  not_ok "...updates the hooks in the background"
+fi
 wait_for idle
 bump marker-v4
 change

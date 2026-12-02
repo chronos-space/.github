@@ -93,6 +93,16 @@ fi
 #    read-only, so tools like `git lfs update --force` can't quietly replace
 #    the hooks.
 remove_dir() { if [ -d "$1" ]; then chmod -R u+w "$1" && rm -rf "$1"; fi; }
+# Rename a folder. Windows refuses while a file in it is open (say, a hook
+# that's just finishing), so keep trying for a few seconds.
+rename_dir() {
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    mv "$1" "$2" 2>/dev/null && return 0
+    sleep 1
+  done
+  mv "$1" "$2"
+}
 STAGE="$DEST_ROOT/hooks.new"
 OLD="$DEST_ROOT/hooks.old"
 remove_dir "$STAGE"
@@ -103,13 +113,13 @@ for name in "${PASSTHROUGH[@]}"; do
   cp "$SRC/_passthrough" "$STAGE/$name"
 done
 chmod 555 "$STAGE"/*
-if [ -d "$DEST" ] && ! mv "$DEST" "$OLD"; then
+if [ -d "$DEST" ] && ! rename_dir "$DEST" "$OLD"; then
   remove_dir "$STAGE"
   echo "Couldn't replace $DEST (is a git command using it?). Try again in a moment." >&2
   exit 1
 fi
-if ! mv "$STAGE" "$DEST"; then
-  mv "$OLD" "$DEST" 2>/dev/null || true
+if ! rename_dir "$STAGE" "$DEST"; then
+  rename_dir "$OLD" "$DEST" 2>/dev/null || true
   echo "Couldn't install the new hooks into $DEST." >&2
   exit 1
 fi
