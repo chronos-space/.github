@@ -5,17 +5,19 @@
 #   ./scripts/add-guardrails.sh REPO [REPO...]
 #
 # Copies the main-guard, pr-approval and secret-scan workflows (always
-# replaced with the template's version) and .gitleaks.toml (only if the repo
-# doesn't have one).
+# replaced with the template's version), plus .gitleaks.toml and
+# .gitattributes (only if the repo doesn't have them). The workflows are short:
+# they call the shared ones in chronos-space/.github, so later changes to the
+# guards reach every repo without running this again.
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 BRANCH=chore/guardrails
 WORKFLOWS=(.github/workflows/main-guard.yml .github/workflows/pr-approval.yml .github/workflows/secret-scan.yml)
-IF_MISSING=(.gitleaks.toml)
+IF_MISSING=(.gitleaks.toml .gitattributes)
 
-[ $# -gt 0 ] || { sed -n '2,8p' "$0"; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,10p' "$0"; exit 2; }
 
 copy_from_template() { # path: write the template's copy of it here
   mkdir -p "$(dirname "$1")"
@@ -65,9 +67,12 @@ for repo in "$@"; do
         --title "Add Chronos guardrails" \
         --body "Adds (or updates) the org guardrails from \`$TEMPLATE\`:
 
-- \`main-guard\`: undoes pushes to \`main\` that don't come from a merged pull request, and opens an issue.
+- \`main-guard\`: undoes pushes to \`main\` that aren't an approved pull request, and opens an issue.
+- \`pr-approval\`: shows on each pull request whether it's approved and can be merged.
 - \`secret-scan\`: scans every push for secrets with gitleaks.
-- \`.gitleaks.toml\`: secret-scanning rules (added only if missing).
+- \`.gitleaks.toml\` and \`.gitattributes\`: secret-scanning rules and line-ending rules (added only if missing).
+
+The three workflows only call the shared ones in \`$ORG/.github\`, so later improvements reach this repo automatically.
 
 See https://github.com/$ORG/.github/tree/main/guardrails"
     fi

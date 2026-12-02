@@ -1,4 +1,5 @@
-# Tests the git hooks, installer and scripts in this repo.
+# Tests the git hooks, installer and scripts in this repo, on Linux, macOS
+# and Windows, and lints the shared workflows every chronos-space repo calls.
 name: test-guardrails
 
 on:
@@ -9,6 +10,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash # Git Bash on Windows
+
 jobs:
   hooks:
     # macOS runners use the system bash 3.2, so this also covers old bash.
@@ -16,9 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GITLEAKS_VERSION: 8.30.1
     steps:
@@ -29,18 +34,29 @@ jobs:
       - name: Install gitleaks
         run: |
           set -euo pipefail
+          ext=tar.gz
           case "$RUNNER_OS-$RUNNER_ARCH" in
             Linux-X64) asset=linux_x64; sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
             macOS-ARM64) asset=darwin_arm64; sha=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5 ;;
             macOS-X64) asset=darwin_x64; sha=dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709 ;;
+            Windows-X64) asset=windows_x64; ext=zip; sha=d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e ;;
             *) echo "No gitleaks build for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
           esac
-          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.tar.gz"
-          curl -sSfL "$url" -o "$RUNNER_TEMP/gitleaks.tar.gz"
-          echo "$sha  $RUNNER_TEMP/gitleaks.tar.gz" | shasum -a 256 -c -
-          mkdir -p "$RUNNER_TEMP/gitleaks-bin"
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
-          echo "$RUNNER_TEMP/gitleaks-bin" >>"$GITHUB_PATH"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.${ext}"
+          dir="$RUNNER_TEMP/gitleaks-bin"
+          mkdir -p "$dir"
+          curl -sSfL "$url" -o "$RUNNER_TEMP/gitleaks.$ext"
+          echo "$sha  $RUNNER_TEMP/gitleaks.$ext" | shasum -a 256 -c -
+          if [ "$ext" = zip ]; then
+            if command -v unzip >/dev/null; then
+              unzip -q -o "$RUNNER_TEMP/gitleaks.zip" gitleaks.exe -d "$dir"
+            else
+              7z x -y -o"$dir" "$RUNNER_TEMP/gitleaks.zip" gitleaks.exe >/dev/null
+            fi
+          else
+            tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$dir" gitleaks
+          fi
+          echo "$dir" >>"$GITHUB_PATH"
 
       - name: Versions
         run: |
@@ -58,41 +74,89 @@ jobs:
         run: ./guardrails/tests/test-hooks.sh
 
   setup-laptop:
-    # A new member's first run: no gitleaks yet, a fresh home folder.
+    # A new member's first run: no gitleaks yet, a fresh home folder. On
+    # Windows it starts from the PowerShell script, like a member would.
     name: setup-laptop (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: First run downloads gitleaks and installs the hooks
+      - name: Fresh home folder
         run: |
           set -euo pipefail
-          export HOME="$RUNNER_TEMP/home"
-          mkdir -p "$HOME"
-          git config --global user.name test
-          git config --global user.email test@example.com
+          home="$RUNNER_TEMP/home"
+          if command -v cygpath >/dev/null; then home=$(cygpath -m "$home"); fi
+          mkdir -p "$home"
+          echo "HOME=$home" >>"$GITHUB_ENV"
+          echo "CG=$home/.config/git/chronos-guardrails" >>"$GITHUB_ENV"
+          HOME="$home" git config --global user.name test
+          HOME="$home" git config --global user.email test@example.com
           if command -v gitleaks; then echo "gitleaks is already on this runner; this test needs it missing"; exit 1; fi
-          ./scripts/setup-laptop.sh --download --bin-dir "$RUNNER_TEMP/bin"
-          "$RUNNER_TEMP/bin/gitleaks" version
 
-          echo "--- second run finds it and downloads nothing"
-          rm -f "$RUNNER_TEMP/bin/.marker"; touch "$RUNNER_TEMP/bin/.marker"
-          out=$(PATH="$RUNNER_TEMP/bin:$PATH" ./scripts/setup-laptop.sh --bin-dir "$RUNNER_TEMP/bin")
+      - name: First run (PowerShell) downloads gitleaks and installs the hooks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/setup-laptop.ps1 --download
+
+      - name: First run downloads gitleaks and installs the hooks
+        if: runner.os != 'Windows'
+        run: ./scripts/setup-laptop.sh --download
+
+      - name: Second run finds gitleaks and downloads nothing
+        run: |
+          set -euo pipefail
+          "$CG/bin/gitleaks" version
+          touch "$RUNNER_TEMP/marker"
+          out=$(./scripts/setup-laptop.sh)
           grep -q "is installed" <<<"$out"
-          [ -z "$(find "$RUNNER_TEMP/bin" -newer "$RUNNER_TEMP/bin/.marker" -name gitleaks)" ]
+          [ -z "$(find "$CG/bin" -newer "$RUNNER_TEMP/marker" -name 'gitleaks*')" ]
 
-          echo "--- the hooks are on in a chronos-space repo"
-          export PATH="$RUNNER_TEMP/bin:$PATH"
-          git init -q -b main "$RUNNER_TEMP/repo"
-          cd "$RUNNER_TEMP/repo"
+      - name: The hooks work, and find gitleaks without it being on PATH
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/repo"
+          git init -q -b main "$repo"
+          cd "$repo"
           git remote add origin https://github.com/chronos-space/example.git
+          test -n "$(git config core.hooksPath)"
           git commit -q --allow-empty -m first
           if git commit -q --allow-empty -m second 2>/dev/null; then echo "commit on main wasn't blocked"; exit 1; fi
-          echo "blocked as expected"
+          echo "commit on main: blocked as expected"
+          git switch -q -c feature
+          # An AWS-style key, made up at run time so this file doesn't contain one.
+          key=AKIA alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567
+          for _ in $(seq 16); do key="$key${alphabet:$((RANDOM % 32)):1}"; done
+          printf 'aws_access_key_id = %s\n' "$key" >creds.txt
+          git add creds.txt
+          if git commit -q -m leak 2>"$RUNNER_TEMP/err"; then echo "secret wasn't blocked"; exit 1; fi
+          grep -q "looks like a secret" "$RUNNER_TEMP/err"
+          echo "secret: blocked as expected"
+
+  actionlint:
+    # The shared workflows run in every repo, so a mistake here breaks them
+    # all. Lint them (and their shell) before they reach main.
+    name: actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint the workflows
+        run: |
+          set -euo pipefail
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL "$url" -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color

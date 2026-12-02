@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Remove the Chronos guardrails git hooks from this machine, and put back any
-# global hooks folder you had before.
+# global hooks folder you had before. This also removes what lives next to
+# them: the auto-update copy of chronos-space/.github, and gitleaks if
+# setup-laptop.sh installed it there.
 set -euo pipefail
 
 DEST_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/git/chronos-guardrails"

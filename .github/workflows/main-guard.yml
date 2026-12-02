@@ -228,6 +228,7 @@ jobs:
           repo_id=$(gh api "repos/$REPO" --jq .node_id)
           main_tip() { gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha 2>>"$err"; }
           set_main() { # expected-current new
+            # shellcheck disable=SC2016 # $repo etc. are GraphQL variables
             gh api graphql 2>>"$err" >/dev/null \
               -f query='mutation($repo: ID!, $before: GitObjectID!, $after: GitObjectID!) {
                 updateRefs(input: {repositoryId: $repo, refUpdates: [{name: "refs/heads/main", beforeOid: $before, afterOid: $after, force: true}]}) { clientMutationId } }' \
@@ -279,6 +280,7 @@ jobs:
 
           compare_url="$SERVER/$REPO/compare/${BEFORE:0:12}...${tip:0:12}"
           # Commit subjects go in a code block so they can't add markdown or @mentions.
+          # shellcheck disable=SC2016 # jq, not shell
           commits=$(gh api "repos/$REPO/compare/$BEFORE...$tip" \
             --jq '.commits[-30:][] | "\(.sha[0:7])  \(.commit.message | split("\n")[0] | gsub("`"; ""))  (\(.author.login // .commit.author.name | gsub("`"; "")))"' \
             2>>"$err" || true)

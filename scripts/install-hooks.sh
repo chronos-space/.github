@@ -4,6 +4,8 @@
 #   ./scripts/install-hooks.sh            hooks run only in chronos-space repos
 #   ./scripts/install-hooks.sh --global   hooks run in every repo (still only
 #                                         enforce rules on chronos-space remotes)
+#   ./scripts/install-hooks.sh --update   reinstall, keeping the current mode
+#                                         (the daily auto-update runs this)
 #
 # The hooks stop commits and pushes to main, and commits or pushes that
 # contain secrets (using gitleaks). Remove them with ./scripts/uninstall-hooks.sh.
@@ -40,11 +42,13 @@ PASSTHROUGH=(
 
 mode=include
 force=0
+update=0
 for arg in "$@"; do
   case $arg in
     --global) mode=global ;;
     --force) force=1 ;;
-    -h | --help) sed -n '2,10p' "$0"; exit 0 ;;
+    --update) update=1 ;;
+    -h | --help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -70,6 +74,7 @@ fi
 
 dest_native=$(native_path "$DEST")
 current_global=$(git config --global --get core.hooksPath || true)
+if [ "$update" = 1 ] && [ "$current_global" = "$dest_native" ]; then mode=global; fi
 previous=$(git config --global --get chronos.guard.previousHooksPath || true)
 if [ -n "$current_global" ] && [ "$current_global" != "$dest_native" ]; then
   # You already use a global hooks folder. Keep it working: our hooks run
@@ -83,17 +88,38 @@ if [ -n "$current_global" ] && [ "$current_global" != "$dest_native" ]; then
   previous=$current_global
 fi
 
-# 1. Copy the hooks. The folder is made read-only afterwards, so tools like
-#    `git lfs update --force` can't quietly replace them.
-if [ -d "$DEST" ]; then chmod -R u+w "$DEST"; fi
-mkdir -p "$DEST"
-rm -f "$DEST"/*
-cp "$SRC/_lib.sh" "$SRC/pre-commit" "$SRC/pre-push" "$DEST/"
+# 1. Copy the hooks into a new folder, then swap it in, so a git command
+#    running meanwhile never sees a half-copied folder. The folder is made
+#    read-only, so tools like `git lfs update --force` can't quietly replace
+#    the hooks.
+remove_dir() { if [ -d "$1" ]; then chmod -R u+w "$1" && rm -rf "$1"; fi; }
+STAGE="$DEST_ROOT/hooks.new"
+OLD="$DEST_ROOT/hooks.old"
+remove_dir "$STAGE"
+remove_dir "$OLD"
+mkdir -p "$STAGE"
+cp "$SRC/_lib.sh" "$SRC/_update.sh" "$SRC/pre-commit" "$SRC/pre-push" "$STAGE/"
 for name in "${PASSTHROUGH[@]}"; do
-  cp "$SRC/_passthrough" "$DEST/$name"
+  cp "$SRC/_passthrough" "$STAGE/$name"
 done
-chmod 555 "$DEST"/*
+chmod 555 "$STAGE"/*
+if [ -d "$DEST" ] && ! mv "$DEST" "$OLD"; then
+  remove_dir "$STAGE"
+  echo "Couldn't replace $DEST (is a git command using it?). Try again in a moment." >&2
+  exit 1
+fi
+if ! mv "$STAGE" "$DEST"; then
+  mv "$OLD" "$DEST" 2>/dev/null || true
+  echo "Couldn't install the new hooks into $DEST." >&2
+  exit 1
+fi
 chmod 555 "$DEST"
+remove_dir "$OLD"
+
+# Remember which version this is, and start the daily update clock (see
+# hooks/_update.sh).
+git -C "$ROOT" rev-parse HEAD >"$DEST_ROOT/installed-from" 2>/dev/null || echo unknown >"$DEST_ROOT/installed-from"
+date +%s >"$DEST_ROOT/last-update-check"
 
 # 2. Point git at them.
 include_native=$(native_path "$INCLUDE_FILE")
@@ -129,10 +155,17 @@ fi
 
 echo "Chronos guardrails hooks installed in $DEST"
 echo "They run in: $scope_note"
+if [ "$(git config --global --get chronos.guard.autoUpdate || true)" = false ]; then
+  echo "Daily auto-update: off (git config --global chronos.guard.autoUpdate false)"
+else
+  echo "Daily auto-update: on, from chronos-space/.github"
+fi
 if [ -n "$previous" ]; then
   echo "Your existing global hooks ($previous) still run after ours."
 fi
 echo
+# gitleaks from setup-laptop.sh lives next to the hooks (see hooks/_lib.sh).
+if [ -d "$DEST_ROOT/bin" ]; then PATH="$PATH:$DEST_ROOT/bin"; fi
 if command -v gitleaks >/dev/null 2>&1; then
   gl_version=$(gitleaks version 2>/dev/null | sed -E 's/^v//')
   if version_at_least "${gl_version:-0.0}" 8 19; then
