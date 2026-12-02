@@ -25,7 +25,14 @@ on:
 jobs:
   status:
     name: update the approval status
-    if: github.event.pull_request.base.ref == 'main'
+    # Skip events that can't change the verdict, so they cost no minutes:
+    # edits to just the title, comment-only reviews, and edited reviews.
+    if: >-
+      github.event.pull_request.base.ref == 'main' &&
+      (github.event_name != 'pull_request_target' || github.event.action != 'edited' ||
+       github.event.changes.body || github.event.changes.base) &&
+      (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' ||
+       (github.event.action == 'submitted' && github.event.review.state != 'commented'))
     runs-on: ubuntu-latest
     permissions:
       statuses: write # set the approval status

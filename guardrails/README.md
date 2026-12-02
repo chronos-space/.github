@@ -369,13 +369,17 @@ that don't have the caller files yet, or when the callers in
   on GitHub Free; public repos are free. GitHub bills each job as at least a
   whole minute, and every guard job takes well under one, so on a private repo:
   - a push to a branch costs 1 minute (secret scan);
-  - each pull request event (opened, new commits, description edited, a review) costs 1 (approval status);
+  - each pull request event that can change the verdict costs 1 (approval
+    status): opened, new commits, the description edited, an approval,
+    changes requested, a review dismissed. Title edits, comment-only reviews
+    and edited reviews are skipped and cost nothing;
   - a merge costs 2 (guard and secret scan).
 
   A typical pull request comes to about 10 minutes, so the guardrails alone
   allow about 200 a month across all private repos. Each project's own CI adds
-  to that, so keep private repos' CI on Linux (Windows minutes count double,
-  macOS ten times) and run it on pull requests and pushes to `main` only.
+  to that, so the [agent rules](agent/RULES.md) tell agents how to keep CI
+  cheap: Linux only (Windows minutes count double, macOS ten times), on pull
+  requests and pushes to `main` only, with `concurrency` and `paths` filters.
 - **Nothing can cost money by accident.** Every billable product (Actions,
   Packages, Codespaces, Git LFS, Models, Spark, the agent sandbox, Advanced
   Security) has a $0 budget set to stop usage. If the free minutes run out,

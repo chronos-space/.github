@@ -79,6 +79,19 @@ gh issue create --title "Login form accepts empty passwords" \
   - `.env.example` if it needs configuration.
 - **New dependencies need a reason** in the pull request description. Prefer
   what the project already uses.
+- **Keep CI cheap.** Private repos share 2,000 free GitHub Actions minutes a
+  month, every job costs at least a whole minute, and when the minutes run out
+  every workflow in the org stops until the 1st. In CI workflows:
+  - trigger on `pull_request` and on `push` to `main` only, not on every
+    branch push;
+  - add `concurrency` with `cancel-in-progress: true`, so a new push cancels
+    the old run;
+  - add `paths` filters, so docs-only changes don't run the tests;
+  - use `ubuntu-latest` (on private repos Windows minutes count double and
+    macOS ten times);
+  - cache dependencies, set `timeout-minutes`, and use one job unless parallel
+    jobs save real time;
+  - no scheduled (cron) workflows on private repos without a clear reason.
 - **Record significant decisions** (a new framework, a data model, a service)
   as an ADR: copy `docs/adr/0000-template.md`.
 - **Releases** use semantic versions:
