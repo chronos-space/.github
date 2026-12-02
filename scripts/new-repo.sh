@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Create a chronos-space repo with the guardrails already in place.
 #
-#   ./scripts/new-repo.sh NAME --private [--description "..."] [--clone]
-#   ./scripts/new-repo.sh NAME --public  [--description "..."] [--clone]
+#   ./scripts/new-repo.sh NAME --private [--team SLUG]... [--description "..."] [--clone]
+#   ./scripts/new-repo.sh NAME --public  [--team SLUG]... [--description "..."] [--clone]
 #
 # Every repo starts from chronos-space/project-template, which brings the
-# main-guard and secret-scan workflows, gitleaks rules and a safe .gitignore.
-# Public repos also get the "Protect main" ruleset, which GitHub enforces.
+# main-guard, pr-approval and secret-scan workflows, gitleaks rules and a safe
+# .gitignore. Public repos also get the "Protect main" ruleset, which GitHub
+# enforces. --team gives that org team write access (repeat it for more teams).
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
@@ -19,11 +20,13 @@ name=
 visibility=
 description=
 clone=0
+teams=()
 while [ $# -gt 0 ]; do
   case $1 in
     --private | --public) visibility=${1#--} ;;
     --description) [ $# -ge 2 ] || usage 2; description=$2; shift ;;
     --clone) clone=1 ;;
+    --team) [ $# -ge 2 ] || usage 2; teams+=("$2"); shift ;;
     -h | --help) usage 0 ;;
     -*) echo "Unknown option: $1" >&2; usage 2 ;;
     *) [ -z "$name" ] || usage 2; name=$1 ;;
@@ -35,6 +38,12 @@ if [ -z "$name" ] || [ -z "$visibility" ]; then
   echo "Give a repo name and either --private or --public." >&2
   usage 2
 fi
+
+# Check the teams first, so a typo doesn't leave a half-set-up repo.
+for team in ${teams[@]+"${teams[@]}"}; do
+  gh api "orgs/$ORG/teams/$team" >/dev/null 2>&1 ||
+    { echo "There's no team '$team' in $ORG (use its slug, as in github.com/orgs/$ORG/teams/SLUG)." >&2; exit 1; }
+done
 
 args=("$ORG/$name" "--$visibility" --template "$TEMPLATE")
 [ -n "$description" ] && args+=(--description "$description")
@@ -51,17 +60,24 @@ gh api "repos/$ORG/$name/branches/main" >/dev/null ||
 # Tidy up merged branches automatically.
 gh api -X PATCH "repos/$ORG/$name" -F delete_branch_on_merge=true >/dev/null
 
+for team in ${teams[@]+"${teams[@]}"}; do
+  gh api -X PUT "orgs/$ORG/teams/$team/repos/$ORG/$name" -f permission=push >/dev/null
+done
+
 if [ "$visibility" = public ]; then
   "$HERE/protect-main.sh" "$name"
-  rule="GitHub blocks pushes to main (Protect main ruleset)"
+  rule="GitHub only lets approved pull requests into main (Protect main ruleset)"
 else
-  rule="the main-guard workflow undoes direct pushes to main"
+  rule="main-guard undoes direct pushes and unapproved merges on main"
 fi
 
 echo
 echo "Created https://github.com/$ORG/$name ($visibility)"
 echo "  - $rule"
 echo "  - every push is scanned for secrets (secret-scan workflow)"
+for team in ${teams[@]+"${teams[@]}"}; do
+  echo "  - team '$team' has write access"
+done
 
 if [ "$clone" = 1 ]; then
   gh repo clone "$ORG/$name"

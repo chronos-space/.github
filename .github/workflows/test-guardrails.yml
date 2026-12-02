@@ -56,3 +56,43 @@ jobs:
 
       - name: Hook tests
         run: ./guardrails/tests/test-hooks.sh
+
+  setup-laptop:
+    # A new member's first run: no gitleaks yet, a fresh home folder.
+    name: setup-laptop (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: First run downloads gitleaks and installs the hooks
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME"
+          git config --global user.name test
+          git config --global user.email test@example.com
+          if command -v gitleaks; then echo "gitleaks is already on this runner; this test needs it missing"; exit 1; fi
+          ./scripts/setup-laptop.sh --download --bin-dir "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/gitleaks" version
+
+          echo "--- second run finds it and downloads nothing"
+          rm -f "$RUNNER_TEMP/bin/.marker"; touch "$RUNNER_TEMP/bin/.marker"
+          out=$(PATH="$RUNNER_TEMP/bin:$PATH" ./scripts/setup-laptop.sh --bin-dir "$RUNNER_TEMP/bin")
+          grep -q "is installed" <<<"$out"
+          [ -z "$(find "$RUNNER_TEMP/bin" -newer "$RUNNER_TEMP/bin/.marker" -name gitleaks)" ]
+
+          echo "--- the hooks are on in a chronos-space repo"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          git init -q -b main "$RUNNER_TEMP/repo"
+          cd "$RUNNER_TEMP/repo"
+          git remote add origin https://github.com/chronos-space/example.git
+          git commit -q --allow-empty -m first
+          if git commit -q --allow-empty -m second 2>/dev/null; then echo "commit on main wasn't blocked"; exit 1; fi
+          echo "blocked as expected"

@@ -7,26 +7,28 @@ Free plan.
 
 Our two rules are:
 
-1. **`main` only changes through pull requests.**
+1. **`main` only changes through approved pull requests.**
 2. **Secrets (API keys, tokens, passwords, private keys) never get committed.**
 
 GitHub can enforce both, but on the Free plan only for **public** repos:
 
 | | Public repos | Private repos (Free) |
 |---|---|---|
-| Branch rules (block pushes to `main`) | ✅ | ❌ needs Team |
+| Branch rules (block pushes to `main`, require approvals) | ✅ | ❌ needs Team |
 | Secret scanning and push protection | ✅ | ❌ needs a paid plan |
 
-On a private repo, anyone with write access can push straight to `main`, and
-nothing on GitHub stops a pushed secret. So for private repos we enforce the
-rules ourselves, with several layers that cover for each other.
+On a private repo, anyone with write access can push straight to `main` or
+merge their own pull request, and nothing on GitHub stops a pushed secret. So
+for private repos we enforce the rules ourselves, with several layers that
+cover for each other.
 
 ## What's in place
 
 | Layer | Runs | `main` rule | Secrets | Can be gotten around by |
 |---|---|---|---|---|
 | [Git hooks](#1-git-hooks-on-every-machine) | On each laptop, before anything leaves it | Blocks the commit and the push | Blocks the commit and the push | `--no-verify`, or not installing them |
-| [`main-guard` workflow](#2-main-guard-workflow) | On GitHub, seconds after a push | Undoes the push, opens an issue | | Someone with write access deleting or editing the workflow |
+| [`main-guard` workflow](#2-main-guard-workflow) | On GitHub, seconds after a push | Undoes direct pushes and [unapproved merges](#approvals), opens an issue | | Someone with write access deleting or editing the workflow |
+| [`pr-approval` workflow](#approvals) | On GitHub, on each pull request | Shows whether it's approved, before anyone merges | | Same as above |
 | [`secret-scan` workflow](#3-secret-scan-workflow) | On GitHub, on every push | | Fails the check, opens an issue on `main` | Same as above |
 | [Audit script](#4-audit) | An owner runs it, e.g. weekly | Lists direct pushes | Lists missing or edited guards | |
 | [Access levels](#5-who-gets-write-access) | GitHub permissions | Real enforcement for people without write access | | |
@@ -44,22 +46,28 @@ Every new repo gets the workflows automatically, because it's created from
 git switch -c my-change        # 1. work on a branch, never on main
 git commit -am "..."           # 2. commit (the hooks check for secrets)
 git push -u origin my-change   # 3. push the branch
-gh pr create                   # 4. open a pull request, get a review
-                               # 5. merge on GitHub
-git switch main && git pull    # 6. update your local main
+gh pr create                   # 4. open a pull request
+                               # 5. an approver approves it ("approval" turns green)
+                               # 6. merge on GitHub
+git switch main && git pull    # 7. update your local main
 ```
 
 ## 1. Git hooks on every machine
 
-Install once per machine, from a clone of this repo:
+Set up once per machine, from a clone of this repo:
 
 ```bash
-./scripts/install-hooks.sh
+git clone https://github.com/chronos-space/.github.git chronos-space-.github
+cd chronos-space-.github
+./scripts/setup-laptop.sh
 ```
 
-They need [gitleaks](https://github.com/gitleaks/gitleaks):
-`brew install gitleaks` on macOS, `scoop install gitleaks` on Windows, or the
-release binary on Linux.
+`setup-laptop.sh` installs [gitleaks](https://github.com/gitleaks/gitleaks) if
+it's missing (Homebrew on macOS; on Linux, the official release, checked
+against a pinned SHA-256, into `~/.local/bin` or `--bin-dir DIR`), then runs
+`install-hooks.sh`. On Windows (Git Bash) it tells you to run
+`scoop install gitleaks` first. To update the hooks later:
+`git pull && ./scripts/setup-laptop.sh`.
 
 **What they block, in chronos-space repos:**
 
@@ -105,9 +113,10 @@ update them after pulling this repo.
 
 ## 2. `main-guard` workflow
 
-Runs on GitHub on every push to `main`. If the new `main` is the merge of a
-pull request, it does nothing. Otherwise (a direct push, a force push, or a
-commit made in the GitHub web editor) it:
+Runs on GitHub on every push to `main`. If the new `main` is the merge of an
+[approved](#approvals) pull request, it does nothing. Otherwise (a direct push,
+a force push, a commit made in the GitHub web editor, or a pull request merged
+without an approval) it:
 
 1. saves everything on `main` since the push on a `rescue/main-<date>-<sha>`
    branch,
@@ -124,6 +133,33 @@ current tip and only moves `main` if nothing changed in the meantime (an
 atomic compare-and-swap through GitHub's API). Runs are never skipped. If a
 pull request is merged on top of a direct push before the guard acts, both are
 moved to the rescue branch, because the merge was built on unreviewed code.
+
+### Approvals
+
+A pull request into `main` counts as approved when:
+
+- an **approver** approved its **latest commit** (an approval goes stale when
+  new commits are pushed, like on GitHub's own rules), or
+- an **approver merged it**. Approvers can merge their own pull requests, since
+  GitHub doesn't let anyone approve their own.
+
+**Approvers** are the people with **admin** rights on the repo. Org owners
+always have them, so by default that's the org owners. To name the approvers
+of one repo instead, set a repo variable:
+
+```bash
+gh variable set MAIN_GUARD_APPROVERS --body "alice, bob" -R chronos-space/REPO
+```
+
+If someone else merges a pull request without that approval, `main-guard`
+treats it like a direct push: it moves the commits to a rescue branch, moves
+`main` back, and opens an issue asking for a new pull request.
+
+So nobody gets caught out, the **`pr-approval` workflow** puts an `approval`
+status on every pull request: yellow ("Needs an approval from @...") until an
+approver approves the latest commit, then green. Without paid branch
+protection, GitHub can't grey out the merge button, but the status shows what
+will happen.
 
 **When you deliberately need to change `main` directly** (for example,
 rewriting history), switch the guard to report-only first, then switch it back:
@@ -180,7 +216,7 @@ merge-conflict resolution, gitleaks shows the file path with a `b/` prefix.)
 Read-only. For each repo it checks:
 
 - **rule:** public repos have the `Protect main` ruleset active.
-- **guard:** `main-guard` and `secret-scan` exist, match the template exactly, and are enabled.
+- **guard:** `main-guard`, `pr-approval` and `secret-scan` exist, match the template exactly, and are enabled.
 - **direct:** commits on `main` that didn't come from a pull request.
 - **issues:** open issues created by the guard workflows.
 
@@ -193,14 +229,21 @@ The other layers catch mistakes. Permissions are the only thing GitHub enforces
 on private repos for free, so they're the real backstop.
 
 - **Owners:** keep this to two trusted people (so we're never locked out).
+  Owners are admins of every repo, so they're the default approvers.
 - **Base permission for members:** Read (already set).
+- **Repo creation:** let only owners create repos ("Repository creation" in the
+  org's member privileges), and create them with `new-repo.sh`. Otherwise a
+  member's own repo skips the template, and its creator becomes an admin, which
+  makes them an approver there.
 - **Write access:** per project, through a team, only for the people actively
-  building it.
+  building it (`new-repo.sh NAME --private --team SLUG`). Writers can push
+  branches and open pull requests; their merges count only once an approver
+  has approved.
 - **Students, incubatees and outside contributors:** give them **Read** and
   let them work from a **fork**: they push to their own copy and open a pull
-  request, and a maintainer merges it. They physically can't push to our
-  `main`, enforced by GitHub, for free. It needs "Allow forking of private
-  repositories" turned on in the org settings (currently off).
+  request, and someone with write access merges it. They physically can't push
+  to our repo, enforced by GitHub, for free. It needs "Allow forking of
+  private repositories" turned on in the org settings (currently off).
 
 ## Owner commands
 
@@ -208,12 +251,12 @@ All from a clone of this repo:
 
 | Command | What it does |
 |---|---|
-| `./scripts/new-repo.sh NAME --private` | New private repo from the template (guard and scan included) |
+| `./scripts/new-repo.sh NAME --private [--team SLUG]` | New private repo from the template (all three workflows included), optionally giving a team write access |
 | `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset |
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the workflows in an existing repo, through a pull request |
 | `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
 | `./scripts/audit.sh` | Checks every repo against all of the above |
-| `./scripts/install-hooks.sh` | Installs the git hooks on this machine |
+| `./scripts/setup-laptop.sh` | Installs gitleaks and the git hooks on this machine (everyone, not just owners) |
 
 The workflows' source of truth is
 [`project-template`](https://github.com/chronos-space/project-template). To
@@ -229,20 +272,24 @@ change them, change them there (through a pull request), then run
 | Make the repo public | GitHub | Free | Right for open-source work: full protection. |
 | Git hooks with gitleaks | Each laptop | Free | **Built.** Stops honest mistakes before they leave the laptop. |
 | Workflow that undoes direct pushes | GitHub Actions | Free minutes | **Built.** Server-side backstop for anyone without hooks. |
+| Same workflow, also undoing merges without an approver's approval | GitHub Actions | Free minutes | **Built.** Stands in for required reviews, after the fact. |
 | Workflow that scans pushes for secrets | GitHub Actions | Free minutes | **Built.** Can't un-leak a secret, but flags it within seconds. |
 | Read access plus forks for contributors | GitHub permissions | Free | **Recommended** for students and outside contributors. Real enforcement. |
 | Org-wide watchdog bot (GitHub App or token, on a schedule or webhook) | A bot we host | Free, but needs a token and hosting | Next step if anyone starts tampering with the workflows. |
 | Server-side pre-receive hooks | — | GitHub Enterprise Server only | Not possible on GitHub.com. |
-| `CODEOWNERS`, required reviews, signed commits | — | — | Not enforced on private repos on Free, so no effect. |
+| `CODEOWNERS`, required reviews, signed commits | — | — | Not enforced on private repos on Free, so no effect. (Approvals are covered by `main-guard` instead.) |
 | Moving to GitLab or a self-hosted Gitea | Another platform | Free tiers exist | Not worth leaving GitHub over this. |
 
 ## Things to know
 
 - **Actions minutes:** private repos get 2,000 minutes a month on Free (public
-  repos are unlimited). Each push uses about 1 minute for the secret scan,
-  plus about 1 more on `main` for the guard. That's roughly 1,000 pushes a
-  month across all private repos. If the minutes run out, the workflows stop
-  until the next month; the hooks keep working.
+  repos are unlimited). GitHub rounds each job up to a whole minute, so each
+  push costs about 1 minute for the secret scan (plus 1 on `main` for the
+  guard), and each pull request event (opened, new commits, a review) about 1
+  for the approval status. A pull request with a couple of pushes and a review
+  comes to roughly 6 minutes, so around 300 pull requests a month across all
+  private repos. If the minutes run out, the workflows stop until the next
+  month; the hooks keep working.
 - **Owners can always get around everything.** That's true on every plan.
 - **Hook tests** run in CI on Linux and macOS (`guardrails/tests/test-hooks.sh`).
   Windows (Git Bash) should work but isn't tested yet.

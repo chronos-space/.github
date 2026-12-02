@@ -37,7 +37,7 @@ deliberate, cumulative.
 ### How we work
 
 Every project here follows the same engineering standards. Work happens on
-branches, changes reach `main` through reviewed pull requests, and secrets
+branches, changes reach `main` through approved pull requests, and secrets
 never get committed. Read our
 [contributing guide](https://github.com/chronos-space/.github/blob/main/CONTRIBUTING.md)
 and [code of conduct](https://github.com/chronos-space/.github/blob/main/CODE_OF_CONDUCT.md).

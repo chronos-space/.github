@@ -6,9 +6,9 @@
 #
 # For each repo it reports:
 #   rule     public repos: is the "Protect main" ruleset active?
-#   guard    are main-guard and secret-scan present, unchanged from the
-#            template, and enabled? (Someone with write access could delete
-#            or edit them; this is how you'd notice.)
+#   guard    are main-guard, pr-approval and secret-scan present, unchanged
+#            from the template, and enabled? (Someone with write access could
+#            delete or edit them; this is how you'd notice.)
 #   direct   commits on main in the period that didn't come from a pull request
 #   issues   open issues opened by the guard workflows
 set -euo pipefail
@@ -18,7 +18,7 @@ TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 days=30
 [ "${1:-}" = --days ] && days=${2:?number of days}
 since=$(date -u -d "-$days days" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-"$days"d +%Y-%m-%dT%H:%M:%SZ)
-WORKFLOWS=(main-guard secret-scan)
+WORKFLOWS=(main-guard pr-approval secret-scan)
 
 raw() { gh api -H "Accept: application/vnd.github.raw" "$1" 2>/dev/null; }
 hash_of() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -c1-16; }
@@ -40,7 +40,7 @@ for wf in "${WORKFLOWS[@]}"; do
 done
 
 problems=0
-printf '%-28s %-8s %-10s %-26s %-8s %s\n' REPO VIS RULE GUARD DIRECT ISSUES
+printf '%-28s %-8s %-10s %-40s %-8s %s\n' REPO VIS RULE GUARD DIRECT ISSUES
 while IFS=$'\t' read -r repo vis default; do
 
   rule=-
@@ -87,7 +87,7 @@ while IFS=$'\t' read -r repo vis default; do
   issues=$(gh api "repos/$ORG/$repo/issues?state=open&per_page=100" \
     --jq '[.[] | select(.pull_request == null and .user.login == "github-actions[bot]")] | length' 2>/dev/null || echo "?")
 
-  printf '%-28s %-8s %-10s %-26s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$direct" "$issues"
+  printf '%-28s %-8s %-10s %-40s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$direct" "$issues"
 done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
   --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
 

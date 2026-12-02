@@ -4,14 +4,15 @@
 #
 #   ./scripts/add-guardrails.sh REPO [REPO...]
 #
-# Copies the main-guard and secret-scan workflows (always replaced with the
-# template's version) and .gitleaks.toml (only if the repo doesn't have one).
+# Copies the main-guard, pr-approval and secret-scan workflows (always
+# replaced with the template's version) and .gitleaks.toml (only if the repo
+# doesn't have one).
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 BRANCH=chore/guardrails
-WORKFLOWS=(.github/workflows/main-guard.yml .github/workflows/secret-scan.yml)
+WORKFLOWS=(.github/workflows/main-guard.yml .github/workflows/pr-approval.yml .github/workflows/secret-scan.yml)
 IF_MISSING=(.gitleaks.toml)
 
 [ $# -gt 0 ] || { sed -n '2,8p' "$0"; exit 2; }
@@ -53,7 +54,7 @@ for repo in "$@"; do
       echo "   already up to date"
       exit 0
     fi
-    git commit --quiet -m "Add Chronos guardrails (main-guard, secret-scan)" \
+    git commit --quiet -m "Add Chronos guardrails (main-guard, pr-approval, secret-scan)" \
       -m "Synced from $TEMPLATE by chronos-space/.github scripts/add-guardrails.sh."
     git push --quiet --force-with-lease -u origin "$BRANCH"
     open_pr=$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')

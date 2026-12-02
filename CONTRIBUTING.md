@@ -8,23 +8,44 @@ the organization, unless a repo has its own.
 - Read the project's README, and look for an existing issue about your change.
 - For anything bigger than a small fix, open an issue first, so we can agree on
   the approach before you spend time on it.
-- Install our git hooks once per machine. They stop the two most common
-  mistakes, committing to `main` and committing secrets, before anything leaves
-  your laptop. See
-  [guardrails](https://github.com/chronos-space/.github/tree/main/guardrails#1-git-hooks-on-every-machine).
+- [Set up your laptop](#set-up-your-laptop-once), once.
+
+## Set up your laptop (once)
+
+Our git hooks stop the two most common mistakes, committing to `main` and
+committing secrets, before anything leaves your laptop. They only switch on in
+chronos-space repos; your other projects aren't affected. You need git 2.36 or
+newer.
+
+```bash
+git clone https://github.com/chronos-space/.github.git chronos-space-.github
+cd chronos-space-.github
+./scripts/setup-laptop.sh
+```
+
+This installs [gitleaks](https://github.com/gitleaks/gitleaks) (the secret
+scanner) if you don't have it, then the hooks. On Windows, use Git Bash, and
+run `scoop install gitleaks` first. Every chronos-space repo you clone after
+that is covered automatically.
+
+To update the hooks later: `git pull && ./scripts/setup-laptop.sh`. Details are
+in [guardrails](https://github.com/chronos-space/.github/tree/main/guardrails).
 
 ## Workflow
 
 1. **Branch from `main`:** `git switch -c fix/login-redirect`
 2. **Commit in small steps** with clear messages.
 3. **Push the branch and open a pull request.** Fill in the template.
-4. **Get a review** from someone other than you. Reply to every comment, and
-   resolve the conversations.
-5. **A maintainer merges it.** We use *Squash and merge* unless the individual
-   commits matter.
+4. **Get it approved.** Reply to every comment, and resolve the
+   conversations. On private repos the approval has to come from an approver
+   (a repo admin; by default, the org owners), and the `approval` check on the
+   pull request turns green once they've approved the latest commit.
+5. **Merge it.** We use *Squash and merge* unless the individual commits
+   matter.
 
-`main` only changes through pull requests. Direct pushes are blocked on public
-repos, and undone automatically on private ones.
+`main` only changes through approved pull requests. Direct pushes are blocked
+on public repos, and undone automatically on private ones, as are pull
+requests merged without an approval.
 
 ## Branch names
 
