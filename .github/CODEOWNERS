@@ -1,0 +1,7 @@
+# Code owners: a pull request into main needs an approval from one of them.
+# They're this repo's admins. GitHub enforces it through the "Protect main"
+# ruleset ("Require review from Code Owners").
+#
+# Managed by chronos-space/.github (scripts/sync-codeowners.sh). Change who's
+# admin on the repo, then run that script; don't edit this file by hand.
+* @Kronbii
