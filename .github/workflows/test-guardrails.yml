@@ -98,10 +98,12 @@ jobs:
           home="$RUNNER_TEMP/home"
           if command -v cygpath >/dev/null; then home=$(cygpath -m "$home"); fi
           mkdir -p "$home"
-          echo "HOME=$home" >>"$GITHUB_ENV"
-          # Ubuntu runners set XDG_CONFIG_HOME, which git and our scripts honour.
-          echo "XDG_CONFIG_HOME=$home/.config" >>"$GITHUB_ENV"
-          echo "CG=$home/.config/git/chronos-guardrails" >>"$GITHUB_ENV"
+          {
+            echo "HOME=$home"
+            # Ubuntu runners set XDG_CONFIG_HOME, which git and our scripts honour.
+            echo "XDG_CONFIG_HOME=$home/.config"
+            echo "CG=$home/.config/git/chronos-guardrails"
+          } >>"$GITHUB_ENV"
           HOME="$home" git config --global user.name test
           HOME="$home" git config --global user.email test@example.com
           if command -v gitleaks; then echo "gitleaks is already on this runner; this test needs it missing"; exit 1; fi

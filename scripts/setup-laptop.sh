@@ -136,8 +136,10 @@ case $(uname -m) in
   *) arch=$(uname -m) ;;
 esac
 # The hooks also look in $bin_dir (see guardrails/hooks/_lib.sh); one on your
-# PATH comes first.
-PATH="$PATH:$bin_dir"
+# PATH comes first. (In Git Bash, a C:/... folder has to become /c/... first:
+# PATH is split on colons.)
+mkdir -p "$bin_dir"
+PATH="$PATH:$(cd "$bin_dir" && pwd)"
 
 if have_gitleaks; then
   echo "gitleaks $(gitleaks version) is installed."

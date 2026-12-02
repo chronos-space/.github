@@ -165,7 +165,7 @@ if [ -n "$previous" ]; then
 fi
 echo
 # gitleaks from setup-laptop.sh lives next to the hooks (see hooks/_lib.sh).
-if [ -d "$DEST_ROOT/bin" ]; then PATH="$PATH:$DEST_ROOT/bin"; fi
+if [ -d "$DEST_ROOT/bin" ]; then PATH="$PATH:$(cd "$DEST_ROOT/bin" && pwd)"; fi
 if command -v gitleaks >/dev/null 2>&1; then
   gl_version=$(gitleaks version 2>/dev/null | sed -E 's/^v//')
   if version_at_least "${gl_version:-0.0}" 8 19; then

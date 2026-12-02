@@ -187,7 +187,11 @@ echo '*.bin filter=lfs diff=lfs merge=lfs -text' >assets/.gitattributes
 git add assets/.gitattributes
 git commit -qm lfs >/dev/null
 expect_success "push in an LFS repo works" env PATH="$T/fakebin:$PATH" git push -q origin feature2
-check "git lfs pre-push was called (LFS rules in a subfolder)" grep -q '^lfs pre-push origin ' "$T/lfs-calls"
+if [ $windows = 1 ]; then
+  skipped "git lfs pre-push was called (Git for Windows runs its own git-lfs.exe, not this test's fake)"
+else
+  check "git lfs pre-push was called (LFS rules in a subfolder)" grep -q '^lfs pre-push origin ' "$T/lfs-calls"
+fi
 git rm -q assets/.gitattributes
 git commit -qm no-lfs >/dev/null
 
