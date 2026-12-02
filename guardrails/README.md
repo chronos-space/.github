@@ -365,14 +365,24 @@ that don't have the caller files yet, or when the callers in
 
 ## Things to know
 
-- **Actions minutes:** private repos get 2,000 minutes a month on Free (public
-  repos are unlimited). GitHub rounds each job up to a whole minute, so each
-  push costs about 1 minute for the secret scan (plus 1 on `main` for the
-  guard), and each pull request event (opened, new commits, a review) about 1
-  for the approval status. A pull request with a couple of pushes and a review
-  comes to roughly 6 minutes, so around 300 pull requests a month across all
-  private repos. If the minutes run out, the workflows stop until the next
-  month; the hooks keep working.
+- **Actions minutes and costs:** private repos get 2,000 free minutes a month
+  on GitHub Free; public repos are free. GitHub bills each job as at least a
+  whole minute, and every guard job takes well under one, so on a private repo:
+  - a push to a branch costs 1 minute (secret scan);
+  - each pull request event (opened, new commits, description edited, a review) costs 1 (approval status);
+  - a merge costs 2 (guard and secret scan).
+
+  A typical pull request comes to about 10 minutes, so the guardrails alone
+  allow about 200 a month across all private repos. Each project's own CI adds
+  to that, so keep private repos' CI on Linux (Windows minutes count double,
+  macOS ten times) and run it on pull requests and pushes to `main` only.
+- **Nothing can cost money by accident.** Every billable product (Actions,
+  Packages, Codespaces, Git LFS, Models, Spark, the agent sandbox, Advanced
+  Security) has a $0 budget set to stop usage. If the free minutes run out,
+  the workflows stop until the 1st of the next month. The laptop hooks keep
+  working, and the owners get an email. `audit.sh` shows the minutes used so
+  far, per repo, and warns from 75%. If a month ever gets close, that's the
+  time to reconsider (trim CI, open-source a repo, or pay for minutes).
 - **Owners can always get around everything.** That's true on every plan.
 - **Hook tests** run in CI on Linux, macOS and Windows
   (`guardrails/tests/test-hooks.sh`), along with a fresh-laptop setup on each,
