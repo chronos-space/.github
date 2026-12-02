@@ -347,6 +347,23 @@ check "...and tries again next time" test ! -e "$CG/last-update-check"
 git config --global --unset chronos.guard.updateUrl
 wait_for idle
 
+echo "== pushing to a URL"
+if [ $have_gitleaks = 1 ]; then
+  cd "$T/work/chronos-space-app" || exit 1
+  git switch -q -c url-push secrets
+  # An old secret, already on the remote, must not block a new branch pushed by URL.
+  git switch -q -c old-secret secrets
+  printf 'aws_access_key_id = %s\n' "$(fake_aws_key)" >old.txt
+  git add old.txt && CHRONOS_SKIP_SECRET_SCAN=1 git commit -qm "old secret" && git push -q --no-verify origin old-secret
+  git switch -q -c url-push2 old-secret
+  change
+  git commit -qm clean-on-top >/dev/null
+  expect_success "push by URL only scans commits that aren't on a remote yet" \
+    git push -q "git@github.com:chronos-space/app.git" url-push2
+else
+  skipped "push by URL only scans new commits (gitleaks not installed)"
+fi
+
 echo "== global mode"
 expect_success "installer --global runs" "$ROOT/scripts/install-hooks.sh" --global
 cd "$T/work/other-org-lib" || exit 1
