@@ -2,13 +2,14 @@
 
 ## Reporting a vulnerability
 
-Please **don't open a public issue** for a security problem. Instead:
+Please **don't open a public issue** for a security problem. Instead, report
+it privately: on the repo's *Security* tab, choose **Report a vulnerability**.
+Only the project's maintainers see the report, and you can discuss the fix with
+them there.
 
-- use **Report a vulnerability** on the repo's *Security* tab, where it's
-  available, or
-- email **CONTACT_EMAIL**.
-
-<!-- TODO before merging: replace CONTACT_EMAIL above with a real address. -->
+If the repo doesn't offer that button, tell one of the organization's owners
+directly (they're listed under *People* on
+[the organization's page](https://github.com/orgs/chronos-space/people)).
 
 Tell us what's affected, how to reproduce it, and what an attacker could do
 with it. We'll confirm we got your report and keep you updated while we fix

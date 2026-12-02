@@ -6,16 +6,18 @@
 #
 # Every repo starts from chronos-space/project-template, which brings the
 # main-guard, pr-approval and secret-scan workflows, gitleaks rules and a safe
-# .gitignore. Public repos also get the "Protect main" ruleset, which GitHub
-# enforces, with the repo's admins as code owners (the only ones whose
-# approval counts). --team gives that org team write access (repeat it).
+# .gitignore, plus AGENTS.md and the Claude Code guard hooks. Every repo gets
+# the org's standard labels. Public repos also get everything open-source.sh
+# sets up: the "Protect main" ruleset, which GitHub enforces, with the repo's
+# admins as code owners, a license, the sign-off check, Scorecard and
+# Dependabot. --team gives that org team write access (repeat it).
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-usage() { sed -n '2,10p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,13p' "$0"; exit "${1:-0}"; }
 
 name=
 visibility=
@@ -65,10 +67,11 @@ for team in ${teams[@]+"${teams[@]}"}; do
   gh api -X PUT "orgs/$ORG/teams/$team/repos/$ORG/$name" -f permission=push >/dev/null
 done
 
+"$HERE/sync-labels.sh" "$name" >/dev/null
+
 if [ "$visibility" = public ]; then
-  "$HERE/protect-main.sh" "$name"
-  "$HERE/sync-codeowners.sh" --merge "$name"
-  rule="GitHub only lets pull requests approved by a repo admin into main (Protect main ruleset + CODEOWNERS)"
+  "$HERE/open-source.sh" "$name" --merge
+  rule="GitHub only lets ready pull requests, approved by a repo admin, into main (Protect main ruleset + CODEOWNERS), plus the open-source essentials (open-source.sh)"
 else
   rule="main-guard undoes direct pushes and unapproved merges on main"
 fi

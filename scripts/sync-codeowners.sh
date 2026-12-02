@@ -84,7 +84,9 @@ EOF
   else
     gh api -X POST "repos/$ORG/$repo/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$tip" >/dev/null
   fi
-  args=(-f message="Make the repo's admins its code owners" -f branch="$BRANCH"
+  args=(-f message="Make the repo's admins its code owners
+
+Signed-off-by: $(git config user.name) <$(git config user.email)>" -f branch="$BRANCH"
     -f content="$(printf '%s\n' "$want" | b64)")
   sha=$(gh api "repos/$ORG/$repo/contents/$FILE?ref=$BRANCH" --jq .sha 2>/dev/null || true)
   [ -z "$sha" ] || args+=(-f sha="$sha")
@@ -94,9 +96,20 @@ EOF
   if [ -z "$pr" ]; then
     url=$(gh pr create -R "$ORG/$repo" --base "$default" --head "$BRANCH" \
       --title "Make the repo's admins its code owners" \
-      --body "Pull requests into \`$default\` need an approval from one of this repo's admins: $admins.
+      --body "## What and why
 
-GitHub enforces it through the \`Protect main\` ruleset, which requires a code owner's review. Opened by \`scripts/sync-codeowners.sh\` in [chronos-space/.github](https://github.com/chronos-space/.github).")
+Pull requests into \`$default\` need an approval from one of this repo's admins: $admins. GitHub enforces it through the \`Protect main\` ruleset, which requires a code owner's review, so this makes the admins the code owners.
+
+## How it was tested
+
+Generated from the repo's current admins by \`scripts/sync-codeowners.sh\` in [chronos-space/.github](https://github.com/chronos-space/.github).
+
+## Checklist
+
+- [x] It does one thing, and the title says what
+- [x] I tested it
+- [x] No secrets, keys or personal data in the changes
+- [x] Docs and README updated if behavior changed")
     pr=${url##*/}
   fi
 

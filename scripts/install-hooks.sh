@@ -126,6 +126,19 @@ fi
 chmod 555 "$DEST"
 remove_dir "$OLD"
 
+# The rules for AI agents and the Claude Code hook scripts that each repo's
+# .claude/settings.json points to (see guardrails/agent/).
+AGENT="$DEST_ROOT/agent"
+remove_dir "$AGENT.new"
+mkdir -p "$AGENT.new"
+cp "$ROOT/guardrails/agent/RULES.md" "$ROOT/guardrails/agent/session-start.sh" \
+  "$ROOT/guardrails/agent/pre-tool-use.sh" "$AGENT.new/"
+chmod 755 "$AGENT.new"/*.sh
+remove_dir "$AGENT.old"
+if [ -d "$AGENT" ]; then rename_dir "$AGENT" "$AGENT.old"; fi
+rename_dir "$AGENT.new" "$AGENT"
+remove_dir "$AGENT.old"
+
 # Remember which version this is, and start the daily update clock (see
 # hooks/_update.sh).
 git -C "$ROOT" rev-parse HEAD >"$DEST_ROOT/installed-from" 2>/dev/null || echo unknown >"$DEST_ROOT/installed-from"

@@ -70,9 +70,10 @@ chronos-space. To check: `git config core.hooksPath` prints a path ending in
    gh pr create
    ```
 
-2. **Automatic:** the pull request gets a yellow `approval` status ("Needs
-   approval from another reviewer to ensure code quality and security"), and
-   `secret-scan` checks the commits.
+2. **Automatic:** the pull request gets a yellow `approval` status. While the
+   template isn't filled in, it says "Complete the pull request template: ...".
+   Then it says "Needs approval from another reviewer to ensure code quality
+   and security". `secret-scan` checks the commits.
 3. **Approver:** reviews it and approves (*Files changed > Review changes >
    Approve*). The status turns green.
 4. **Member or approver:** merges it (*Squash and merge*).
@@ -178,23 +179,22 @@ that, for free.
    gh repo clone chronos-space/smart-irrigation /tmp/check && gitleaks git /tmp/check
    ```
 
+   Rotate anything it finds before going on.
 2. **Owner:** make it public (*repo Settings > Danger Zone > Change
-   visibility*), then apply GitHub's own rule:
+   visibility*; only owners can), then:
 
    ```bash
-   ./scripts/protect-main.sh smart-irrigation
+   ./scripts/open-source.sh smart-irrigation --merge
    ```
 
-3. **Owner:** make the repo's admins its code owners, so GitHub only accepts
-   their approvals:
-
-   ```bash
-   ./scripts/sync-codeowners.sh smart-irrigation --merge
-   ```
-
-4. **Owner:** under *Org settings > Code security > Configurations*, apply
-   "Chronos public repos" to it, which turns on GitHub's secret scanning and
-   push protection.
+   That turns on Discussions, private vulnerability reporting, secret
+   scanning with push protection, Dependabot and CodeQL code scanning; adds
+   the license (Apache-2.0), the sign-off check, OpenSSF Scorecard and a
+   Dependabot config; applies the `Protect main` ruleset; and makes the repo's
+   admins its code owners.
+3. **Automatic from then on:** GitHub blocks direct pushes, and merges until a
+   code owner approves and the `approval` and `dco` checks pass. Outside
+   contributors' workflows wait for an owner to approve them.
 
 ## 12. Someone leaves
 
@@ -252,3 +252,40 @@ cd chronos-space-.github && git pull
   ```bash
   gh variable set MAIN_GUARD_APPROVERS --body "Kronbii, alice" -R chronos-space/smart-irrigation
   ```
+
+## 17. Working with an AI agent
+
+1. **Member:** open the repo in their agent (Claude Code, Codex, Cursor...).
+2. **Automatic:** Claude Code loads the org's rules and checks the laptop's
+   setup at the start of the session (`.claude/settings.json`), and blocks
+   attempts to get around the guards. Other agents read `AGENTS.md`, which
+   tells them to run the same check.
+3. **Agent:** works on a branch, files the bugs and follow-ups it notices as
+   issues (`source: agent`), runs the repo's checks, and opens a pull request
+   with the template filled in.
+4. **Member:** reads the diff, then asks a repo admin for a review, like any
+   other change.
+
+## 18. Setting up a brand-new project with an agent
+
+1. **Owner:** creates the repo (scenario 2).
+2. **Member's agent:** follows "Setting up a new project" in `AGENTS.md`: the
+   skeleton, formatting and linting, tests, one command that runs everything
+   CI runs, a CI workflow, Dependabot, `.env.example`. Each goes in its own
+   small pull request. It fills in the "This project" section of `AGENTS.md`
+   and the README.
+
+## 19. Releasing
+
+**Maintainer:** once the pull requests for the release are merged:
+
+```bash
+gh release create v1.2.0 --generate-notes
+```
+
+The notes are grouped by the pull requests' `type: ...` labels.
+
+## 20. Labels missing or out of date
+
+`audit.sh` shows it in the LABELS column. **Owner:** `./scripts/sync-labels.sh`
+(all repos) or `./scripts/sync-labels.sh REPO`.

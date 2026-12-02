@@ -1,0 +1,14 @@
+# This repo's own sign-off check, from the shared workflow in this repo.
+name: dco
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  dco:
+    uses: ./.github/workflows/dco.yml

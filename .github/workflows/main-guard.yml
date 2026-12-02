@@ -15,8 +15,9 @@
 # ruleset, with CODEOWNERS listing the repo's admins), so the guard steps aside
 # there.
 #
-# A pull request counts as approved when an approver approved its latest
-# commit, or when an approver merged it. Approvers are the people with admin
+# A pull request counts as ready when its description fills in the pull
+# request template (every section, every checkbox ticked or removed; bots are
+# exempt), and an approver approved its latest commit or merged it. Approvers are the people with admin
 # rights on the repo (org owners always have them), unless the repo lists
 # them in MAIN_GUARD_APPROVERS. The pr-approval workflow shows the same check
 # on each pull request before it's merged.
@@ -60,6 +61,35 @@ jobs:
           MODE: ${{ vars.MAIN_GUARD_MODE || 'revert' }}
           APPROVERS: ${{ vars.MAIN_GUARD_APPROVERS }}
           SERVER: ${{ github.server_url }}
+          # Checks a pull request description against the template: prints
+          # what's missing and exits 1, or exits 0. Args: template, body.
+          TEMPLATE_CHECK_PY: |
+            import re, sys
+            def clean(path):
+                return re.sub(r"<!--.*?-->", "", open(path, encoding="utf-8").read(), flags=re.S)
+            def sections(text):
+                out, cur = {}, None
+                for line in text.splitlines():
+                    m = re.match(r"^##\s+(.+?)\s*#*\s*$", line)
+                    if m:
+                        cur = m.group(1).strip()
+                        out[cur.lower()] = [cur, []]
+                    elif cur is not None:
+                        out[cur.lower()][1].append(line)
+                return out
+            template, body = clean(sys.argv[1]), clean(sys.argv[2])
+            have = sections(body)
+            missing = [name for key, (name, _) in sections(template).items()
+                       if not "".join(have.get(key, ["", []])[1]).strip()]
+            unticked = len(re.findall(r"^\s*[-*+]\s+\[ \]", body, flags=re.M))
+            problems = []
+            if missing:
+                problems.append("fill in " + ", ".join(missing))
+            if unticked:
+                problems.append(f"tick or remove {unticked} checklist item" + ("s" if unticked > 1 else ""))
+            if problems:
+                print("; ".join(problems))
+                sys.exit(1)
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -161,6 +191,29 @@ jobs:
             done
             return 1
           }
+          # Is pull request $1's description complete? Every "## " section of
+          # the repo's pull request template (or the org's default) needs
+          # text, HTML comments don't count, and every checkbox must be ticked
+          # or removed. Pull requests opened by bots are exempt.
+          # 0 complete, 1 not (prints what's missing), 2 couldn't check.
+          template_check() {
+            local info p found="" tmpl="$RUNNER_TEMP/pr-template.md" body="$RUNNER_TEMP/pr-body.md"
+            info=$(gh api "repos/$REPO/pulls/$1" --jq '[.user.type, (.body // "")]' 2>>"$err") || return 2
+            if [[ "$(jq -r '.[0]' <<<"$info")" == "Bot" ]]; then return 0; fi
+            jq -r '.[1]' <<<"$info" >"$body"
+            for p in .github/pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md \
+              pull_request_template.md PULL_REQUEST_TEMPLATE.md docs/pull_request_template.md; do
+              if gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/$p" >"$tmpl" 2>/dev/null; then
+                found=1
+                break
+              fi
+            done
+            if [[ -z "$found" ]] && ! gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${REPO%%/*}/.github/contents/.github/pull_request_template.md" >"$tmpl" 2>/dev/null; then
+              : >"$tmpl" # no template anywhere: only checkboxes are checked
+            fi
+            python3 -c "$TEMPLATE_CHECK_PY" "$tmpl" "$body"
+          }
           # --- end approval helpers ---
 
           unapproved=
@@ -172,17 +225,24 @@ jobs:
               pr=$(find_pr) || rc=$?
               if [[ $rc == 0 ]]; then
                 arc=0
+                trc=0
                 how=$(pr_approval "$pr") || arc=$?
-                if [[ $arc == 0 ]]; then
-                  echo "main moved to ${AFTER:0:7} by merging pull request #$pr ($how). All good."
-                  exit 0
-                fi
-                if [[ $arc == 2 ]]; then
-                  echo "::error::Couldn't check the approvals on pull request #$pr, so the guard changed nothing. Re-run this job."
+                todo=$(template_check "$pr") || trc=$?
+                if [[ $arc == 2 || $trc == 2 ]]; then
+                  echo "::error::Couldn't check pull request #$pr, so the guard changed nothing. Re-run this job."
                   cat "$err"
                   exit 1
                 fi
-                echo "Pull request #$pr was merged without an approval."
+                if [[ $arc == 0 && $trc == 0 ]]; then
+                  echo "main moved to ${AFTER:0:7} by merging pull request #$pr ($how). All good."
+                  exit 0
+                fi
+                reasons=()
+                [[ $trc == 1 ]] && reasons+=("its description wasn't complete ($todo)")
+                [[ $arc == 1 ]] && reasons+=("it had no approval from another reviewer")
+                why=${reasons[0]}
+                [[ ${#reasons[@]} -gt 1 ]] && why="${reasons[0]}, and ${reasons[1]}"
+                echo "Pull request #$pr was merged before it was ready: $why."
                 unapproved=$pr
                 reached=1
                 break
@@ -285,11 +345,11 @@ jobs:
             --jq '.commits[-30:][] | "\(.sha[0:7])  \(.commit.message | split("\n")[0] | gsub("`"; ""))  (\(.author.login // .commit.author.name | gsub("`"; "")))"' \
             2>>"$err" || true)
           if [[ -n "$unapproved" ]]; then
-            heading_undone="Pull request #$unapproved was merged without an approval, so it was undone"
-            heading_open="Pull request #$unapproved was merged without an approval and needs attention"
-            title_undone="Pull request #$unapproved was merged without approval and was undone (${AFTER:0:7})"
-            title_open="Pull request #$unapproved was merged without approval by @$ACTOR (${AFTER:0:7})"
-            intro="@$ACTOR merged #$unapproved into \`main\` without an approval. In this organization, every pull request into \`main\` needs approval from another reviewer, to ensure code quality and security."
+            heading_undone="Pull request #$unapproved was merged before it was ready, so it was undone"
+            heading_open="Pull request #$unapproved was merged before it was ready and needs attention"
+            title_undone="Pull request #$unapproved was merged before it was ready and was undone (${AFTER:0:7})"
+            title_open="Pull request #$unapproved was merged before it was ready by @$ACTOR (${AFTER:0:7})"
+            intro="@$ACTOR merged #$unapproved into \`main\` before it was ready: $why. In this organization, every pull request into \`main\` needs its template filled in and approval from another reviewer, to ensure code quality and security."
             label="Merged"
           else
             heading_undone="A direct push to \`main\` was undone"
@@ -337,7 +397,7 @@ jobs:
                 echo "### What to do now"
                 if [[ -n "$unapproved" ]]; then
                   echo "1. [Open a new pull request from \`$rescue\`]($SERVER/$REPO/compare/main...$rescue?expand=1) (a merged pull request can't be reopened)"
-                  echo "   and wait for another reviewer to approve it before merging."
+                  echo "   fill in the template, and wait for another reviewer to approve it before merging."
                 else
                   echo "1. [Open a pull request from \`$rescue\`]($SERVER/$REPO/compare/main...$rescue?expand=1) and get it approved."
                 fi
@@ -388,7 +448,7 @@ jobs:
             open_issue "$title_open"
           fi
           if [[ -n "$unapproved" ]]; then
-            echo "::error::$ACTOR merged pull request #$unapproved without an approval ($outcome)."
+            echo "::error::$ACTOR merged pull request #$unapproved before it was ready: $why ($outcome)."
           else
             echo "::error::$ACTOR pushed to main without a pull request ($outcome)."
           fi

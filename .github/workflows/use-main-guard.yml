@@ -1,0 +1,16 @@
+# This repo's own guard, from the shared workflow in this repo. (On a public
+# repo with the Protect main ruleset it steps aside: GitHub enforces the rules.)
+name: main-guard
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+
+jobs:
+  guard:
+    uses: ./.github/workflows/main-guard.yml

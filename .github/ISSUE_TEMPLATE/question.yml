@@ -1,6 +1,6 @@
 name: Question
 description: Ask about a project, or about Chronos Space.
-labels: [question]
+labels: ["type: question"]
 body:
   - type: textarea
     id: question

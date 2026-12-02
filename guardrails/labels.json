@@ -1,0 +1,20 @@
+[
+  { "name": "type: bug", "color": "d73a4a", "description": "Something isn't working", "old": ["bug"] },
+  { "name": "type: feature", "color": "0e8a16", "description": "New functionality or an improvement", "old": ["enhancement"] },
+  { "name": "type: task", "color": "1d76db", "description": "A planned piece of work" },
+  { "name": "type: tech-debt", "color": "fbca04", "description": "Cleanup or refactoring that makes future work easier" },
+  { "name": "type: docs", "color": "0075ca", "description": "Documentation only", "old": ["documentation"] },
+  { "name": "type: security", "color": "b60205", "description": "A security fix or hardening" },
+  { "name": "type: dependencies", "color": "0366d6", "description": "Dependency updates", "old": ["dependencies"] },
+  { "name": "type: question", "color": "d876e3", "description": "A question rather than a change", "old": ["question"] },
+  { "name": "priority: p0", "color": "b60205", "description": "Critical: drop everything" },
+  { "name": "priority: p1", "color": "d93f0b", "description": "High: next up" },
+  { "name": "priority: p2", "color": "fbca04", "description": "Normal" },
+  { "name": "priority: p3", "color": "c2e0c6", "description": "Low: when there's time" },
+  { "name": "status: needs triage", "color": "ededed", "description": "Nobody has looked at it yet" },
+  { "name": "status: needs info", "color": "d4c5f9", "description": "Waiting for more details" },
+  { "name": "status: blocked", "color": "000000", "description": "Waiting on something else" },
+  { "name": "source: agent", "color": "5319e7", "description": "Filed by an AI agent" },
+  { "name": "good first issue", "color": "7057ff", "description": "Good for newcomers" },
+  { "name": "help wanted", "color": "008672", "description": "Extra attention is needed" }
+]

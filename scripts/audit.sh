@@ -10,6 +10,8 @@
 #   guard    are main-guard, pr-approval and secret-scan present, unchanged
 #            from the template, and enabled? (Someone with write access could
 #            delete or edit them; this is how you'd notice.)
+#   agents   AGENTS.md has the org-rules block, the same as the template's
+#   labels   how many of the org's standard labels (guardrails/labels.json) are missing
 #   direct   commits on main in the period that didn't come from a pull request
 #   issues   open issues opened by the guard workflows
 set -euo pipefail
@@ -40,8 +42,14 @@ for wf in "${WORKFLOWS[@]}"; do
   expected+=("$fp")
 done
 
+# The org-rules block every AGENTS.md should carry, and the standard labels.
+block() { awk 'index($0, "<!-- chronos:org-rules:start") == 1 {on = 1} on {print} on && index($0, "<!-- chronos:org-rules:end -->") == 1 {exit}'; }
+template_agents=$(raw "repos/$TEMPLATE/contents/AGENTS.md") || template_agents=""
+expected_block=$(printf '%s\n' "$template_agents" | block | hash_of)
+std_labels=$(jq -r '.[].name' "$(cd "$(dirname "$0")/.." && pwd)/guardrails/labels.json")
+
 problems=0
-printf '%-28s %-8s %-11s %-40s %-8s %s\n' REPO VIS RULE GUARD DIRECT ISSUES
+printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' REPO VIS RULE GUARD AGENTS LABELS DIRECT ISSUES
 while IFS=$'\t' read -r repo vis default; do
 
   rule=-
@@ -82,6 +90,23 @@ while IFS=$'\t' read -r repo vis default; do
     guard=-
   fi
 
+  agents=-
+  if [ "$repo" != .github ]; then
+    content=$(raw "repos/$ORG/$repo/contents/AGENTS.md?ref=$default") || content=""
+    if [ -z "$content" ]; then
+      agents=missing
+    elif [ "$(printf '%s\n' "$content" | block | hash_of)" != "$expected_block" ]; then
+      agents=old
+    else
+      agents=ok
+    fi
+    [ "$agents" = ok ] || problems=$((problems + 1))
+  fi
+
+  have_labels=$(gh label list -R "$ORG/$repo" --limit 500 --json name --jq '.[].name' 2>/dev/null || true)
+  missing_labels=$(grep -cvxF -f <(printf '%s\n' "$have_labels") <<<"$std_labels" || true)
+  if [ "$missing_labels" = 0 ]; then labels=ok; else labels="$missing_labels-miss"; problems=$((problems + 1)); fi
+
   # Commits on main with no pull request behind them (root commits excluded).
   direct=0
   shas=$(gh api "repos/$ORG/$repo/commits?sha=$default&since=$since&per_page=100" \
@@ -95,7 +120,7 @@ while IFS=$'\t' read -r repo vis default; do
   issues=$(gh api "repos/$ORG/$repo/issues?state=open&per_page=100" \
     --jq '[.[] | select(.pull_request == null and .user.login == "github-actions[bot]")] | length' 2>/dev/null || echo "?")
 
-  printf '%-28s %-8s %-11s %-40s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$direct" "$issues"
+  printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$agents" "$labels" "$direct" "$issues"
 done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
   --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
 
