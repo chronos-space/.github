@@ -31,7 +31,7 @@ cover for each other.
 | [`pr-approval` workflow](#approvals) | On GitHub, on each pull request | Shows whether the template is filled in and it's approved, before anyone merges | | Same as above |
 | [AI agent rules and hooks](#6-ai-agents) | In Claude Code (and other agents, through `AGENTS.md`) | Stops agents pushing to `main`, skipping hooks or editing the guards | Same | An agent other than Claude Code ignoring `AGENTS.md` (the layers above still apply) |
 | [`secret-scan` workflow](#3-secret-scan-workflow) | On GitHub, on every push | | Fails the check, opens an issue on `main` | Same as above |
-| [Audit script](#4-audit) | An owner runs it, e.g. weekly | Lists direct pushes | Lists missing or edited guards | |
+| [Audit script](#4-audit) | Weekly, by itself on an owner's laptop | Lists direct pushes | Lists missing or edited guards | |
 | [Access levels](#5-who-gets-write-access) | GitHub permissions | Real enforcement for people without write access | | |
 
 **Public repos** also get the server-side `Protect main` ruleset and GitHub's
@@ -272,6 +272,15 @@ Read-only. For each repo it checks:
 - **guard:** `main-guard`, `pr-approval` and `secret-scan` exist, match the template exactly, and are enabled.
 - **direct:** commits on `main` that didn't come from a pull request.
 - **issues:** open issues created by the guard workflows.
+
+Then, for the whole org: members without two-factor authentication, and the
+Actions minutes the private repos used this month.
+
+`./scripts/schedule-audit.sh install` makes it run once a week on an owner's
+Linux laptop, with a desktop notification of the result (details in the
+script). It runs there rather than in GitHub Actions because this repo is
+public: the report names private repos and members without two-factor
+authentication, and Actions logs and issues here are public too.
 
 It exits non-zero if anything needs attention. Running it weekly is enough for
 a small org.

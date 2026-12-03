@@ -133,6 +133,20 @@ while IFS=$'\t' read -r repo vis default; do
 done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
   --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
 
+# Members who haven't turned on two-factor authentication. Once the org
+# requires it, GitHub removes them instead, and this stays empty.
+echo
+if no2fa=$(gh api --paginate "orgs/$ORG/members?filter=2fa_disabled&per_page=100" --jq '.[].login' 2>/dev/null); then
+  if [ -n "$no2fa" ]; then
+    echo "Members without two-factor authentication: $(tr '\n' ' ' <<<"$no2fa")"
+    problems=$((problems + 1))
+  else
+    echo "Two-factor authentication: every member has it on."
+  fi
+else
+  echo "Two-factor authentication: couldn't check (it needs an org owner's token)."
+fi
+
 # Actions minutes used this month by private repos. Windows minutes count
 # double and macOS minutes ten times against the free minutes.
 year=$(date -u +%Y)
