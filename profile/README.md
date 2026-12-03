@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Chronos, independent engineering laboratory, Lebanon: build what stays" width="100%">
+  <img src="https://raw.githubusercontent.com/chronos-space/.github/main/profile/assets/banner.png" alt="Chronos, independent engineering laboratory, Lebanon: build what stays" width="100%">
 </p>
 
 **Chronos Space is a Lebanese space for building real things.** We incubate
