@@ -1,0 +1,16 @@
+# Sorts the notes that `gh release create vX.Y.Z --generate-notes` (or the
+# "Generate release notes" button) writes, using the pull requests' labels.
+changelog:
+  categories:
+    - title: Security
+      labels: ["type: security"]
+    - title: New and improved
+      labels: ["type: feature"]
+    - title: Fixes
+      labels: ["type: bug"]
+    - title: Documentation
+      labels: ["type: docs"]
+    - title: Dependencies
+      labels: ["type: dependencies"]
+    - title: Other changes
+      labels: ["*"]
