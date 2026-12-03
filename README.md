@@ -45,6 +45,7 @@ Run it once. The hooks update themselves once a day after that.
 | `./scripts/open-source.sh REPO [--merge]` | Gives a public repo everything an open-source project needs (license, sign-off check, Scorecard, Dependabot, code scanning, private vulnerability reports, Discussions, the ruleset) |
 | `./scripts/sync-labels.sh [REPO...]` | Gives repos the org's standard labels |
 | `./scripts/audit.sh` | Checks every repo against the rules |
+| `./scripts/schedule-audit.sh install` | Runs the audit by itself once a week on your Linux laptop, with a desktop notification |
 
 Owner commands run from a clone of this repo. How it all fits together, and why,
 is in [guardrails/README.md](guardrails/README.md).

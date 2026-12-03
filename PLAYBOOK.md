@@ -212,10 +212,24 @@ When a startup moves to its own GitHub organization:
 
 ## 14. Weekly check (owner, about 5 minutes)
 
+The audit runs by itself once a week on an owner's Linux laptop, and a desktop
+notification says whether anything needs fixing. Set it up once, from your
+clone of this repo:
+
+```bash
+./scripts/schedule-audit.sh install
+```
+
+It catches up on its own if the laptop was off. `./scripts/schedule-audit.sh status`
+shows when it last ran; the reports are in `~/.local/state/chronos-audit/`.
+On another system, or to check right now:
+
 ```bash
 cd chronos-space-.github && git pull
 ./scripts/audit.sh
 ```
+
+What the report means:
 
 - **`missing`, `changed` or `disabled` in the GUARD column:** run
   `./scripts/add-guardrails.sh REPO` and merge the pull request it opens.
@@ -227,6 +241,8 @@ cd chronos-space-.github && git pull
 - **The Actions minutes line** at the end: how many of the 2,000 free minutes
   the private repos have used this month. Over 75%, see which repo is using
   them. At 100% the workflows stop until the 1st (nothing is charged).
+- **Members without two-factor authentication:** ask them to turn it on
+  (github.com/settings/security). Once everyone has, require it for the org.
 
 ## 15. Changing the guardrails
 
