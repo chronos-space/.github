@@ -22,6 +22,8 @@
 # you close it; PLAYBOOK.md section 14 says what to do. Reports are kept in
 # ~/.local/state/chronos-audit/ (the latest 12).
 set -euo pipefail
+# The reports name private repos: keep them readable by you only.
+umask 077
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/chronos-audit"
@@ -35,6 +37,7 @@ notify() { # urgency title body
 
 run() {
   mkdir -p "$STATE"
+  chmod 700 "$STATE"
   local now last=0 days
   now=$(date +%s)
   [ -f "$STATE/last-success" ] && last=$(cat "$STATE/last-success")
@@ -61,7 +64,7 @@ run() {
   if [ "$last" -gt 0 ]; then days=$(((now - last) / 86400 + 2)); else days=30; fi
 
   local report problems
-  report="$STATE/audit-$(date +%Y-%m-%d).txt"
+  report="$STATE/audit-$(date +%Y-%m-%d-%H%M%S).txt"
   "$REPO/scripts/audit.sh" --days "$days" >"$report" 2>&1 || true
   cp "$report" "$STATE/latest.txt"
   cat "$report"
@@ -93,6 +96,8 @@ install() {
   for tool in gh jq git; do
     command -v "$tool" >/dev/null || { echo "Install $tool first." >&2; exit 1; }
   done
+  command -v notify-send >/dev/null ||
+    { echo "Install notify-send first, for the notifications (Ubuntu and Debian: sudo apt install libnotify-bin)." >&2; exit 1; }
   gh auth status >/dev/null 2>&1 || { echo "Log in first: gh auth login" >&2; exit 1; }
 
   mkdir -p "$UNITS"
