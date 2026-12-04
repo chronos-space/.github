@@ -43,8 +43,9 @@ themselves once a day, so you never need to run it again. Details are in
    template, and tick or delete each checklist item. Label it with its
    `type: ...`. The `approval` check stays yellow until the template is
    complete.
-4. **Get it approved.** Reply to every comment, and resolve the
-   conversations. The approval has to come from one of the repo's admins
+4. **Get it approved.** Reply to every comment. Resolve a conversation once
+   it's settled; open ones don't block the merge, so the approver decides
+   what still needs doing. The approval has to come from one of the repo's admins
    (the org owners are admins everywhere). The `approval` check on the pull
    request turns green once one of them has approved the latest commit.
 5. **Merge it.** We use *Squash and merge* unless the individual commits
