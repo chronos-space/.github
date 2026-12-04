@@ -50,7 +50,7 @@ Every public repo gets the same rules, which GitHub enforces itself:
 
 | Branch | Ruleset | What it takes to change it |
 |---|---|---|
-| `main` (and the default branch) | `Protect main`, [`protect-main.json`](protect-main.json) | A pull request approved by one of the repo's admins (its code owners), with the review threads resolved, and the checks passing: `approval`, and `dco` where the repo has the sign-off check |
+| `main` (and the default branch) | `Protect main`, [`protect-main.json`](protect-main.json) | A pull request approved by one of the repo's admins (its code owners), with the checks passing (open review threads don't block it): `approval`, and `dco` where the repo has the sign-off check |
 | `development`, where the repo has one | `Protect development`, [`protect-development.json`](protect-development.json) | A pull request with the checks passing (`dco` where the repo has it). No approval: the team merges its own work there, and `main` is where an admin approves |
 
 Both block force pushes and deleting the branch. Org owners can bypass them,
