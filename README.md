@@ -40,7 +40,7 @@ Run it once. The hooks update themselves once a day after that.
 | `./scripts/new-repo.sh NAME --private [--team SLUG]` | Creates a private repo from [`project-template`](https://github.com/chronos-space/project-template), with the guard workflows included, and gives the team write access |
 | `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset |
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the guard workflows in an existing repo, through a pull request |
-| `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
+| `./scripts/protect-main.sh [--dry-run] [REPO...]` | Applies the branch rules (`main`, and `development` where it exists, plus each repo's own checks) to public repos |
 | `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners, so only their approvals count |
 | `./scripts/open-source.sh REPO [--merge]` | Gives a public repo everything an open-source project needs (license, sign-off check, Scorecard, Dependabot, code scanning, private vulnerability reports, Discussions, the ruleset) |
 | `./scripts/sync-labels.sh [REPO...]` | Gives repos the org's standard labels |
