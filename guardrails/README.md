@@ -34,14 +34,39 @@ cover for each other.
 | [Audit script](#4-audit) | Weekly, by itself on an owner's laptop | Lists direct pushes | Lists missing or edited guards | |
 | [Access levels](#5-who-gets-write-access) | GitHub permissions | Real enforcement for people without write access | | |
 
-**Public repos** also get the server-side `Protect main` ruleset and GitHub's
-own secret scanning with push protection. Those are enforced by GitHub, so
+**Public repos** also get the server-side branch rules (the `Protect main`
+ruleset, and `Protect development` where the repo has a `development` branch)
+and GitHub's own secret scanning with push protection. Those are enforced by GitHub, so
 public repos are fully covered: direct pushes are rejected, and the merge
 button stays disabled until one of the repo's admins approves (they're its
 code owners, see [Approvals](#approvals)). `main-guard` steps aside there.
 
 Every new repo gets the workflows automatically, because it's created from
 [`project-template`](https://github.com/chronos-space/project-template).
+
+## Branch rules
+
+Every public repo gets the same rules, which GitHub enforces itself:
+
+| Branch | Ruleset | What it takes to change it |
+|---|---|---|
+| `main` (and the default branch) | `Protect main`, [`protect-main.json`](protect-main.json) | A pull request approved by one of the repo's admins (its code owners), with the review threads resolved, and the checks passing: `approval`, and `dco` where the repo has the sign-off check |
+| `development`, where the repo has one | `Protect development`, [`protect-development.json`](protect-development.json) | A pull request with the checks passing (`dco` where the repo has it). No approval: the team merges its own work there, and `main` is where an admin approves |
+
+Both block force pushes and deleting the branch. Org owners can bypass them,
+but only through a pull request.
+
+**A repo's own checks.** A repo with CI adds its CI check to both, in
+[`repo-checks.json`](repo-checks.json):
+
+```json
+{ "chronos-website": { "checks": ["check"] } }
+```
+
+A repo can only add checks this way, never drop the base ones. After changing
+any of these files, merge the change, then run `./scripts/protect-main.sh`
+with no arguments: it updates every repo, and says `ok` for those already up
+to date. `--dry-run` shows what it would change first.
 
 ## How changes reach every repo and laptop
 
@@ -50,7 +75,7 @@ Every new repo gets the workflows automatically, because it's created from
 | The guard workflows (`main-guard`, `pr-approval`, `secret-scan`) | [`.github/workflows/`](../.github/workflows) in this repo | **Automatic.** Every repo has three short files (from `project-template`) that call these, pinned to `main`, so each repo uses the new version from its next run. |
 | The laptop hooks | [`hooks/`](hooks) in this repo | **Automatic.** Once a day, the next commit or push starts a background check; if this repo has moved on, the hooks reinstall themselves. |
 | The short caller files, `.gitleaks.toml`, `.gitattributes` | [`project-template`](https://github.com/chronos-space/project-template) | New repos get them. Existing repos only need `add-guardrails.sh` when the caller files themselves change, which is rare. |
-| The `Protect main` ruleset (public repos) | [`protect-main.json`](protect-main.json) | Run `protect-main.sh`. |
+| The branch rules (public repos) | [`protect-main.json`](protect-main.json), [`protect-development.json`](protect-development.json), and each repo's own checks in [`repo-checks.json`](repo-checks.json) | Run `protect-main.sh` with no arguments: it updates every repo. The weekly audit reports any repo that differs. |
 | `CODEOWNERS` (public repos) | Generated from each repo's admins | Run `sync-codeowners.sh`. |
 
 Because the shared workflows are pinned to `main`, a change merged here is
@@ -268,7 +293,9 @@ merge-conflict resolution, gitleaks shows the file path with a `b/` prefix.)
 
 Read-only. For each repo it checks:
 
-- **rule:** public repos have the `Protect main` ruleset active.
+- **rule:** public repos have exactly the branch rules `protect-main.sh` applies:
+  `main:ok`, or `MISSING` or `DIFFERS` (run `protect-main.sh`); the same for
+  `development` where the repo has that branch.
 - **guard:** `main-guard`, `pr-approval` and `secret-scan` exist, match the template exactly, and are enabled.
 - **direct:** commits on `main` that didn't come from a pull request.
 - **issues:** open issues created by the guard workflows.
@@ -342,7 +369,7 @@ All from a clone of this repo:
 | `./scripts/new-repo.sh NAME --private [--team SLUG]` | New private repo from the template (all three workflows included), optionally giving a team write access |
 | `./scripts/new-repo.sh NAME --public` | Same, plus the server-side `Protect main` ruleset, with the repo's admins as code owners |
 | `./scripts/add-guardrails.sh REPO` | Adds or updates the workflows in an existing repo, through a pull request |
-| `./scripts/protect-main.sh [REPO...]` | Applies the `Protect main` ruleset to public repos |
+| `./scripts/protect-main.sh [--dry-run] [REPO...]` | Applies the branch rules to public repos (see [Branch rules](#branch-rules)) |
 | `./scripts/sync-codeowners.sh [REPO...] [--merge]` | Makes each public repo's admins its code owners (the only approvals GitHub accepts there) |
 | `./scripts/open-source.sh REPO [--merge]` | Everything a public repo needs: license, sign-off check, Scorecard, Dependabot, code scanning, private vulnerability reports, Discussions, the ruleset, code owners |
 | `./scripts/sync-labels.sh [REPO...]` | The org's standard labels ([`labels.json`](labels.json)) |

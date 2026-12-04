@@ -5,8 +5,11 @@
 #   ./scripts/audit.sh --days 90
 #
 # For each repo it reports:
-#   rule     public repos: is the "Protect main" ruleset active, and does
-#            .github/CODEOWNERS list exactly the repo's admins?
+#   rule     public repos: are the "Protect main" ruleset (and "Protect
+#            development", where the repo has that branch) exactly what
+#            protect-main.sh applies (ok, MISSING or DIFFERS: run
+#            protect-main.sh), and does .github/CODEOWNERS list exactly the
+#            repo's admins?
 #   guard    are main-guard, pr-approval and secret-scan present, unchanged
 #            from the template, and enabled? (Someone with write access could
 #            delete or edit them; this is how you'd notice.)
@@ -21,6 +24,8 @@
 set -euo pipefail
 
 ORG="${ORG:-chronos-space}"
+# shellcheck source=lib/rules.sh
+source "$(dirname "$0")/lib/rules.sh"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 days=30
 [ "${1:-}" = --days ] && days=${2:?number of days}
@@ -57,22 +62,38 @@ FREE_MINUTES=${FREE_MINUTES:-2000}
 private_repos=()
 
 problems=0
-printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' REPO VIS RULE GUARD AGENTS LABELS DIRECT ISSUES
+printf '%-28s %-8s %-22s %-40s %-8s %-8s %-8s %s\n' REPO VIS RULE GUARD AGENTS LABELS DIRECT ISSUES
 while IFS=$'\t' read -r repo vis default; do
   [ "$vis" = public ] || private_repos+=("$repo")
 
   rule=-
   if [ "$vis" = public ]; then
-    n=$(gh api "repos/$ORG/$repo/rulesets?includes_parents=false" \
-      --jq '[.[] | select(.name == "Protect main" and .enforcement == "active")] | length')
-    if [ "$n" -gt 0 ]; then rule=ok; else rule=MISSING; problems=$((problems + 1)); fi
-    if [ "$rule" = ok ]; then
+    # Each ruleset as protect-main.sh would apply it: ok, MISSING or DIFFERS.
+    rule=
+    dco=$(has_dco "$repo" "$default")
+    for file in "${RULESETS[@]}"; do
+      branch=$(ruleset_branch "$file")
+      if [ -n "$branch" ] && ! has_branch "$repo" "$branch"; then continue; fi
+      want=$(expected_ruleset "$file" "$repo" "$dco")
+      current=$(current_ruleset "$repo" "$(jq -r .name <<<"$want")")
+      if [ -z "$current" ]; then
+        s=MISSING
+      elif same_ruleset "$current" "$want"; then
+        s=ok
+      else
+        s=DIFFERS
+      fi
+      [ "$s" = ok ] || problems=$((problems + 1))
+      rule+="${branch:-main}:$s "
+    done
+    if [ "${rule%% *}" = main:ok ]; then
       admins=$(gh api --paginate "repos/$ORG/$repo/collaborators?permission=admin&per_page=100" \
         --jq '.[] | select(.type == "User") | "@" + .login' | sort -f | tr '\n' ' ')
       owners=$(raw "repos/$ORG/$repo/contents/.github/CODEOWNERS?ref=$default" |
         sed -n 's/^\* //p' | tr ' ' '\n' | grep . | sort -f | tr '\n' ' ' || true)
-      if [ "$admins" != "$owners" ]; then rule=CODEOWNERS; problems=$((problems + 1)); fi
+      if [ "$admins" != "$owners" ]; then rule+="CODEOWNERS "; problems=$((problems + 1)); fi
     fi
+    rule=${rule% }
   fi
 
   guard=
@@ -129,7 +150,7 @@ while IFS=$'\t' read -r repo vis default; do
   issues=$(gh api "repos/$ORG/$repo/issues?state=open&per_page=100" \
     --jq '[.[] | select(.pull_request == null and .user.login == "github-actions[bot]")] | length' 2>/dev/null || echo "?")
 
-  printf '%-28s %-8s %-11s %-40s %-8s %-8s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$agents" "$labels" "$direct" "$issues"
+  printf '%-28s %-8s %-22s %-40s %-8s %-8s %-8s %s\n' "$repo" "$vis" "$rule" "$guard" "$agents" "$labels" "$direct" "$issues"
 done < <(gh api --paginate "orgs/$ORG/repos?per_page=100" \
   --jq '.[] | select(.archived | not) | [.name, .visibility, .default_branch] | @tsv')
 

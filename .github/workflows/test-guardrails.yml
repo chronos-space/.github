@@ -92,6 +92,10 @@ jobs:
       - name: Hook tests
         run: ./guardrails/tests/test-hooks.sh
 
+      - name: Branch rule tests
+        if: runner.os == 'Linux'
+        run: ./guardrails/tests/test-rules.sh
+
   setup-laptop:
     # A new member's first run: no gitleaks yet, a fresh home folder. On
     # Windows it starts from the PowerShell script, like a member would.
