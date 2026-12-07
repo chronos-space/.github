@@ -2,10 +2,10 @@
   <img src="https://raw.githubusercontent.com/chronos-space/.github/main/profile/assets/banner.png" alt="Chronos, independent engineering laboratory, Lebanon: build what stays" width="100%">
 </p>
 
-**Chronos is an engineering lab and startup incubator in Beirut, Lebanon.**
-We incubate early projects and startups, support students through their
-final-year projects, and teach the practical engineering skills it takes to
-ship.
+**Chronos is an engineering lab in Beirut that incubates Lebanese projects,
+startups and initiatives, accumulating time and effort into a productive
+society.** We support students through their final-year projects, and teach
+the practical engineering skills it takes to ship.
 
 ### Why we exist
 
