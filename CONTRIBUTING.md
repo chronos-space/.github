@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for building with Chronos Space. This guide applies to every repo in
+Thanks for building with Chronos. This guide applies to every repo in
 the organization, unless a repo has its own.
 
 ## Before you start

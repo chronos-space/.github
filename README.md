@@ -1,7 +1,7 @@
 # chronos-space/.github
 
 Organization-wide defaults and tooling for
-[Chronos Space](https://github.com/chronos-space).
+[Chronos](https://github.com/chronos-space).
 
 | Path | What it is |
 |---|---|

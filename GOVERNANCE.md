@@ -1,6 +1,6 @@
 # Governance
 
-How decisions get made in Chronos Space projects. A project can add its own
+How decisions get made in Chronos projects. A project can add its own
 `GOVERNANCE.md`; until it does, this one applies.
 
 ## Roles

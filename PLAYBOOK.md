@@ -1,6 +1,6 @@
 # Playbook
 
-What happens, step by step, in the situations that come up as Chronos Space
+What happens, step by step, in the situations that come up as Chronos
 grows. Who does what is marked: **owner** (an org owner), **member** (anyone
 working on a project), **automatic** (nobody has to do anything).
 

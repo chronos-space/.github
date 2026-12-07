@@ -4,7 +4,7 @@
   repo and choose *Question*.
 - **Something isn't working:** open an issue in that project's repo and choose
   *Bug report*.
-- **Anything about Chronos Space itself** (joining, mentoring, getting support
+- **Anything about Chronos itself** (joining, mentoring, getting support
   for your project or final-year project):
   [open an issue here](https://github.com/chronos-space/.github/issues/new/choose).
 

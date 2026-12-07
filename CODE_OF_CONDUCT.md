@@ -1,6 +1,6 @@
 # Code of conduct
 
-Chronos Space exists so people can learn and build together. That only works
+Chronos exists so people can learn and build together. That only works
 if everyone feels safe to ask questions, make mistakes and share unfinished
 work.
 
@@ -27,7 +27,7 @@ work.
 
 ## Where this applies
 
-Everywhere Chronos Space happens: repositories, issues and pull requests,
+Everywhere Chronos happens: repositories, issues and pull requests,
 chats, workshops and events, online and in person.
 
 ## Reporting
