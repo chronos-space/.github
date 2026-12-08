@@ -23,8 +23,13 @@ Code loads it automatically). Follow the latest version, not one you remember.
   so it gets rotated.
 - **Small commits.** The first line is a command under 72 characters ("Add
   login form", not "Added login form").
-- **On public repos, sign off every commit:** `git commit -s`. The `dco` check
-  fails without it.
+- **Sign off every commit, in every repo:** `git commit -s`, or
+  `git commit --amend -s` for the last one. It adds a `Signed-off-by:` line
+  with the identity in `git config`; never write anyone else's. The public
+  repos require the `dco` check, which fails a pull request if any of its
+  commits lacks the line, and signing off costs nothing elsewhere. To fix
+  commits you've already pushed: `git rebase --signoff origin/<base>`, check
+  that `git diff <old tip> HEAD` is empty, then `git push --force-with-lease`.
 
 ## Pull requests
 
