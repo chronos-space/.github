@@ -111,8 +111,11 @@ download_gitleaks() { # asset
     if command -v unzip >/dev/null 2>&1; then
       unzip -q -o "$tmp/gitleaks.zip" "$exe" -d "$tmp"
     else
-      powershell.exe -NoProfile -Command \
-        "Expand-Archive -LiteralPath '$(cygpath -w "$tmp/gitleaks.zip")' -DestinationPath '$(cygpath -w "$tmp")' -Force"
+      # Git Bash has no unzip, and its tar (GNU tar) can't read zip files, so
+      # use Windows' own tar.exe (bsdtar, in System32 since Windows 10 1803).
+      # Not PowerShell's Expand-Archive: started from PowerShell 7, Windows
+      # PowerShell loads 7's copy of that module, which fails there.
+      "$(cygpath -S)/tar.exe" -xf "$(cygpath -m "$tmp/gitleaks.zip")" -C "$(cygpath -m "$tmp")" "$exe"
     fi
   else
     tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" "$exe"
