@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install (or update) the Chronos guardrails git hooks on this machine.
 #
-#   ./scripts/install-hooks.sh            hooks run only in chronos-space repos
+#   ./scripts/install-hooks.sh            hooks run only in chronosleb repos
 #   ./scripts/install-hooks.sh --global   hooks run in every repo (still only
-#                                         enforce rules on chronos-space remotes)
+#                                         enforce rules on chronosleb remotes)
 #   ./scripts/install-hooks.sh --update   reinstall, keeping the current mode
 #                                         (the daily auto-update runs this)
 #
@@ -18,7 +18,13 @@ DEST="$DEST_ROOT/hooks"
 INCLUDE_FILE="$DEST_ROOT/gitconfig"
 # Remote URLs that switch the hooks on (git wildmatch, case-sensitive):
 # https://, ssh://, https://user@ and scp-style URLs on any host or SSH alias.
+# The org was called chronos-space until 2026-12-17; clones that still use
+# that name reach it through GitHub's redirect, so both names count.
 PATTERNS=(
+  "**/chronosleb/**"
+  "*:chronosleb/**"
+  "**/ChronosLeb/**"
+  "*:ChronosLeb/**"
   "**/chronos-space/**"
   "*:chronos-space/**"
   "**/Chronos-Space/**"
@@ -68,7 +74,7 @@ version_at_least() { # "X.Y..." major minor
 git_version=$(git --version | sed -E 's/^git version ([0-9]+\.[0-9]+).*/\1/')
 if [ "$mode" = include ] && ! version_at_least "$git_version" 2 36; then
   echo "Your git ($git_version) is older than 2.36, so the hooks can't be limited"
-  echo "to chronos-space repos. Installing them for every repo instead (--global)."
+  echo "to chronosleb repos. Installing them for every repo instead (--global)."
   mode=global
 fi
 
@@ -156,7 +162,7 @@ else
 fi
 
 if [ "$mode" = include ]; then
-  # Our include overrides core.hooksPath only in chronos-space repos; put back
+  # Our include overrides core.hooksPath only in chronosleb repos; put back
   # a global hooks folder we replaced earlier in --global mode.
   if [ "$current_global" = "$dest_native" ]; then
     if [ -n "$previous" ]; then
@@ -165,15 +171,15 @@ if [ "$mode" = include ]; then
       git config --global --unset core.hooksPath
     fi
   fi
-  printf '# Written by chronos-space/.github scripts/install-hooks.sh\n[core]\n\thooksPath = %s\n' "$dest_native" >"$INCLUDE_FILE"
+  printf '# Written by chronosleb/.github scripts/install-hooks.sh\n[core]\n\thooksPath = %s\n' "$dest_native" >"$INCLUDE_FILE"
   for pattern in "${PATTERNS[@]}"; do
     git config --global "includeIf.hasconfig:remote.*.url:$pattern.path" "$include_native"
   done
-  scope_note="repos with a chronos-space remote"
+  scope_note="repos with a chronosleb remote"
 else
   rm -f "$INCLUDE_FILE"
   git config --global core.hooksPath "$dest_native"
-  scope_note="every repo (rules only apply to chronos-space remotes)"
+  scope_note="every repo (rules only apply to chronosleb remotes)"
 fi
 
 echo "Chronos guardrails hooks installed in $DEST"
@@ -181,7 +187,7 @@ echo "They run in: $scope_note"
 if [ "$(git config --global --get chronos.guard.autoUpdate || true)" = false ]; then
   echo "Daily auto-update: off (git config --global chronos.guard.autoUpdate false)"
 else
-  echo "Daily auto-update: on, from chronos-space/.github"
+  echo "Daily auto-update: on, from chronosleb/.github"
 fi
 if [ -n "$previous" ]; then
   echo "Your existing global hooks ($previous) still run after ours."
@@ -195,11 +201,11 @@ if command -v gitleaks >/dev/null 2>&1; then
     echo "gitleaks: $gl_version"
   else
     echo "gitleaks ${gl_version:-(unknown version)} is too old: version 8.19 or newer is needed."
-    echo "Until you upgrade it, commits and pushes in chronos-space repos will be blocked."
+    echo "Until you upgrade it, commits and pushes in chronosleb repos will be blocked."
   fi
 else
   echo "gitleaks is NOT installed yet. Until it is, commits and pushes in"
-  echo "chronos-space repos will be blocked. Install it once:"
+  echo "chronosleb repos will be blocked. Install it once:"
   echo "  macOS:   brew install gitleaks"
   echo "  Windows: scoop install gitleaks   (or: choco install gitleaks)"
   echo "  Linux:   download from https://github.com/gitleaks/gitleaks/releases"

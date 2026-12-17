@@ -2,7 +2,7 @@
 # pinned dependencies, code review...) and publishes the score, which shows on
 # https://scorecard.dev and in this repo's Security tab.
 #
-# Managed by chronos-space/.github (oss/workflows/scorecard.yml). The actions
+# Managed by chronosleb/.github (oss/workflows/scorecard.yml). The actions
 # are pinned to commits; Dependabot keeps them current.
 name: scorecard
 

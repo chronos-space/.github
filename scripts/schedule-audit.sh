@@ -80,7 +80,7 @@ run() {
     while IFS= read -r old; do rm -f -- "$old"; done
 
   if [ "$problems" = 0 ]; then
-    notify normal "Weekly audit: all good" "Every chronos-space repo follows the rules."
+    notify normal "Weekly audit: all good" "Every chronosleb repo follows the rules."
   else
     notify critical "Weekly audit: $problems problem(s)" \
       "Report: $report. What to do: PLAYBOOK.md, section 14 (Weekly check)."

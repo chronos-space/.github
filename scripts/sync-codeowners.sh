@@ -13,7 +13,7 @@
 # there, and main-guard checks for a repo admin's approval directly instead.
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 BRANCH="chronos/codeowners"
 FILE=".github/CODEOWNERS"
 
@@ -58,7 +58,7 @@ for repo in "${repos[@]}"; do
 # They're this repo's admins. GitHub enforces it through the "Protect main"
 # ruleset ("Require review from Code Owners").
 #
-# Managed by chronos-space/.github (scripts/sync-codeowners.sh). Change who's
+# Managed by chronosleb/.github (scripts/sync-codeowners.sh). Change who's
 # admin on the repo, then run that script; don't edit this file by hand.
 * $admins
 EOF
@@ -102,7 +102,7 @@ Pull requests into \`$default\` need an approval from one of this repo's admins:
 
 ## How it was tested
 
-Generated from the repo's current admins by \`scripts/sync-codeowners.sh\` in [chronos-space/.github](https://github.com/chronos-space/.github).
+Generated from the repo's current admins by \`scripts/sync-codeowners.sh\` in [chronosleb/.github](https://github.com/chronosleb/.github).
 
 ## Checklist
 

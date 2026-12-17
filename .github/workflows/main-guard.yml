@@ -30,7 +30,7 @@
 #   MAIN_GUARD_MODE       revert (default) or report (open the issue, change nothing)
 #   MAIN_GUARD_APPROVERS  who can approve, e.g. "alice, bob" (default: repo admins)
 #
-# Shared by every chronos-space repo: each repo has a short
+# Shared by every chronosleb repo: each repo has a short
 # .github/workflows/main-guard.yml (from project-template) that runs this on
 # pushes to main, so a change merged here reaches all repos on their next run.
 # It runs with the calling repo's token, event and variables.

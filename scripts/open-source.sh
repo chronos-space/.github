@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Give a public chronos-space repo everything an open-source project needs.
+# Give a public chronosleb repo everything an open-source project needs.
 #
 #   ./scripts/open-source.sh REPO [--merge]
 #
@@ -22,7 +22,7 @@
 # Safe to re-run.
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 OSS="$(dirname "$HERE")/oss"
 BRANCH=chore/open-source
@@ -104,7 +104,7 @@ else
   # shellcheck disable=SC2016 # backticks for markdown
   changed=$(git diff --cached --name-only | sed 's/^/- `/; s/$/`/')
   git commit --quiet -s -m "Add open-source essentials" \
-    -m "Added by chronos-space/.github scripts/open-source.sh."
+    -m "Added by chronosleb/.github scripts/open-source.sh."
   git push --quiet --force-with-lease -u origin "$BRANCH"
   body="## What and why
 
@@ -119,7 +119,7 @@ $changed
 
 ## How it was tested
 
-The same files run in chronos-space/.github. Opened by \`scripts/open-source.sh\`.
+The same files run in chronosleb/.github. Opened by \`scripts/open-source.sh\`.
 
 ## Checklist
 

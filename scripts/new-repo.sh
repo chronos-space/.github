@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Create a chronos-space repo with the guardrails already in place.
+# Create a chronosleb repo with the guardrails already in place.
 #
 #   ./scripts/new-repo.sh NAME --private [--team SLUG]... [--description "..."] [--clone]
 #   ./scripts/new-repo.sh NAME --public  [--team SLUG]... [--description "..."] [--clone]
 #
-# Every repo starts from chronos-space/project-template, which brings the
+# Every repo starts from chronosleb/project-template, which brings the
 # main-guard, pr-approval and secret-scan workflows, gitleaks rules and a safe
 # .gitignore, plus AGENTS.md and the Claude Code guard hooks. Every repo gets
 # the org's standard labels. Public repos also get everything open-source.sh
@@ -13,7 +13,7 @@
 # Dependabot. --team gives that org team write access (repeat it).
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 

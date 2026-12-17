@@ -42,7 +42,7 @@ button stays disabled until one of the repo's admins approves (they're its
 code owners, see [Approvals](#approvals)). `main-guard` steps aside there.
 
 Every new repo gets the workflows automatically, because it's created from
-[`project-template`](https://github.com/chronos-space/project-template).
+[`project-template`](https://github.com/chronosleb/project-template).
 
 ## Branch rules
 
@@ -74,7 +74,7 @@ to date. `--dry-run` shows what it would change first.
 |---|---|---|
 | The guard workflows (`main-guard`, `pr-approval`, `secret-scan`) | [`.github/workflows/`](../.github/workflows) in this repo | **Automatic.** Every repo has three short files (from `project-template`) that call these, pinned to `main`, so each repo uses the new version from its next run. |
 | The laptop hooks | [`hooks/`](hooks) in this repo | **Automatic.** Once a day, the next commit or push starts a background check; if this repo has moved on, the hooks reinstall themselves. |
-| The short caller files, `.gitleaks.toml`, `.gitattributes` | [`project-template`](https://github.com/chronos-space/project-template) | New repos get them. Existing repos only need `add-guardrails.sh` when the caller files themselves change, which is rare. |
+| The short caller files, `.gitleaks.toml`, `.gitattributes` | [`project-template`](https://github.com/chronosleb/project-template) | New repos get them. Existing repos only need `add-guardrails.sh` when the caller files themselves change, which is rare. |
 | The branch rules (public repos) | [`protect-main.json`](protect-main.json), [`protect-development.json`](protect-development.json), and each repo's own checks in [`repo-checks.json`](repo-checks.json) | Run `protect-main.sh` with no arguments: it updates every repo. The weekly audit reports any repo that differs. |
 | `CODEOWNERS` (public repos) | Generated from each repo's admins | Run `sync-codeowners.sh`. |
 
@@ -100,13 +100,13 @@ git switch main && git pull    # 7. update your local main
 Set up once per machine. **macOS or Linux** (in a terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.sh | bash
 ```
 
 **Windows** (in PowerShell; it installs Git for Windows first if you don't have it):
 
 ```powershell
-irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
+irm https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.ps1 | iex
 ```
 
 Or, from a clone of this repo: `./scripts/setup-laptop.sh` (or
@@ -120,7 +120,7 @@ On Windows, `setup-laptop.ps1` installs Git for Windows with winget if needed,
 then runs the same script in Git Bash.
 
 **They update themselves.** Once a day, the first commit or push in a
-chronos-space repo starts a background check (it never slows the command
+chronosleb repo starts a background check (it never slows the command
 down). It keeps a shallow copy of this repo in
 `~/.config/git/chronos-guardrails/src`, and reinstalls the hooks when that
 copy has moved on. The last run is logged in
@@ -128,20 +128,20 @@ copy has moved on. The last run is logged in
 `bash ~/.config/git/chronos-guardrails/hooks/_update.sh`. To turn it off:
 `git config --global chronos.guard.autoUpdate false`.
 
-**What they block, in chronos-space repos:**
+**What they block, in chronosleb repos:**
 
 - Committing on `main` (except a new repo's very first commit).
 - Pushing to `main`, or deleting it (except the push that first creates it).
 - Commits and pushes that contain something that looks like a secret,
   including one typed while resolving a merge conflict.
 
-**Only chronos-space repos are affected.** The installer uses git's
+**Only chronosleb repos are affected.** The installer uses git's
 conditional config (`includeIf hasconfig:remote.*.url`, git 2.36+), so the
-hooks only switch on in repos with a `chronos-space` remote: HTTPS or SSH, with
+hooks only switch on in repos with a `chronosleb` remote: HTTPS or SSH, with
 or without a user name, and through SSH host aliases such as
-`git@github-work:chronos-space/...`. Your other repos keep working exactly as
+`git@github-work:chronosleb/...`. Your other repos keep working exactly as
 before. With older git, or with `--global`, the hooks run everywhere but only
-enforce rules on chronos-space remotes.
+enforce rules on chronosleb remotes.
 
 **They play well with other hooks.**
 
@@ -149,7 +149,7 @@ enforce rules on chronos-space remotes.
 - If you already had a global hooks folder (`core.hooksPath`), its hooks keep
   running too, and uninstalling puts it back.
 - The hooks folder is read-only, so other tools can't silently replace it. In
-  a chronos-space repo, `git lfs install` reports that hooks already exist.
+  a chronosleb repo, `git lfs install` reports that hooks already exist.
   That's expected: our hooks already run Git LFS. Don't use
   `git lfs update --force`.
 - Repos that set their own `core.hooksPath` (husky does) skip our hooks. There,
@@ -212,7 +212,7 @@ always have them, so by default that's the org owners. To name the approvers
 of one repo instead, set a repo variable:
 
 ```bash
-gh variable set MAIN_GUARD_APPROVERS --body "alice, bob" -R chronos-space/REPO
+gh variable set MAIN_GUARD_APPROVERS --body "alice, bob" -R chronosleb/REPO
 ```
 
 **On public repos GitHub enforces the same rule itself.** The `Protect main`
@@ -243,9 +243,9 @@ will happen.
 rewriting history), switch the guard to report-only first, then switch it back:
 
 ```bash
-gh variable set MAIN_GUARD_MODE --body report -R chronos-space/REPO
+gh variable set MAIN_GUARD_MODE --body report -R chronosleb/REPO
 # ...make the change...
-gh variable delete MAIN_GUARD_MODE -R chronos-space/REPO
+gh variable delete MAIN_GUARD_MODE -R chronosleb/REPO
 ```
 
 **Limits:**
@@ -380,7 +380,7 @@ To change a guard, change the shared workflow in
 [`.github/workflows/`](../.github/workflows) here, through a pull request. Once
 it's merged, every repo uses it. `add-guardrails.sh` is only needed for repos
 that don't have the caller files yet, or when the callers in
-[`project-template`](https://github.com/chronos-space/project-template) change.
+[`project-template`](https://github.com/chronosleb/project-template) change.
 
 ## Options we looked at
 

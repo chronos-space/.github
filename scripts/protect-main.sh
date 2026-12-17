@@ -25,7 +25,7 @@
 # repos are skipped (they rely on the main-guard workflow instead).
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 # shellcheck source=lib/rules.sh
 source "$(dirname "$0")/lib/rules.sh"
 

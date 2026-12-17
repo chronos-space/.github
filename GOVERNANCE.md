@@ -44,5 +44,5 @@ Report conduct problems as described in the
 
 ## Changing this document
 
-Through a pull request to [chronos-space/.github](https://github.com/chronos-space/.github),
+Through a pull request to [chronosleb/.github](https://github.com/chronosleb/.github),
 approved by an owner.

@@ -9,7 +9,7 @@ them there.
 
 If the repo doesn't offer that button, tell one of the organization's owners
 directly (they're listed under *People* on
-[the organization's page](https://github.com/orgs/chronos-space/people)).
+[the organization's page](https://github.com/orgs/chronosleb/people)).
 
 Tell us what's affected, how to reproduce it, and what an attacker could do
 with it. We'll confirm we got your report and keep you updated while we fix

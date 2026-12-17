@@ -23,9 +23,9 @@ the rules is in [guardrails](guardrails/README.md).
    member*).
 2. **Member:** accept the invitation, then set up their laptop once, with one
    command:
-   - macOS or Linux: `curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash`
-   - Windows (PowerShell): `irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex`
-3. **Automatic:** from then on, every chronos-space repo on their laptop has
+   - macOS or Linux: `curl -fsSL https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.sh | bash`
+   - Windows (PowerShell): `irm https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.ps1 | iex`
+3. **Automatic:** from then on, every chronosleb repo on their laptop has
    the hooks switched on, and the hooks update themselves once a day.
 
 ## 2. Starting a new project
@@ -50,12 +50,12 @@ the owners stay its only approvers. A member who needs a repo asks an owner.
 ## 3. Cloning a repo for the first time
 
 ```bash
-gh repo clone chronos-space/smart-irrigation
-# or: git clone git@github.com:chronos-space/smart-irrigation.git
+gh repo clone chronosleb/smart-irrigation
+# or: git clone git@github.com:chronosleb/smart-irrigation.git
 ```
 
 **Automatic:** the hooks switch on by themselves, because the remote is in
-chronos-space. To check: `git config core.hooksPath` prints a path ending in
+chronosleb. To check: `git config core.hooksPath` prints a path ending in
 `chronos-guardrails/hooks`. No per-repo step.
 
 ## 4. Everyday change
@@ -160,12 +160,12 @@ that, for free.
 3. **Student:** set up their laptop (scenario 1), then:
 
    ```bash
-   gh repo fork chronos-space/smart-irrigation --clone
+   gh repo fork chronosleb/smart-irrigation --clone
    cd smart-irrigation
-   git remote -v    # "upstream" points at chronos-space, so the hooks are on
+   git remote -v    # "upstream" points at chronosleb, so the hooks are on
    git switch -c fix/sensor-calibration
    # ...work, commit, push to their fork...
-   gh pr create --repo chronos-space/smart-irrigation
+   gh pr create --repo chronosleb/smart-irrigation
    ```
 
 4. **Approver:** reviews and merges it.
@@ -176,7 +176,7 @@ that, for free.
    exposes every past commit:
 
    ```bash
-   gh repo clone chronos-space/smart-irrigation /tmp/check && gitleaks git /tmp/check
+   gh repo clone chronosleb/smart-irrigation /tmp/check && gitleaks git /tmp/check
    ```
 
    Rotate anything it finds before going on.
@@ -225,7 +225,7 @@ shows when it last ran; the reports are in `~/.local/state/chronos-audit/`.
 On another system, or to check right now:
 
 ```bash
-cd chronos-space-.github && git pull
+cd chronosleb-.github && git pull
 ./scripts/audit.sh
 ```
 
@@ -256,7 +256,7 @@ What the report means:
    next push or pull request. Every laptop installs the new hooks within a
    day, the next time someone commits or pushes.
 3. **Only if the short caller files in
-   [`project-template`](https://github.com/chronos-space/project-template)
+   [`project-template`](https://github.com/chronosleb/project-template)
    change** (rare: new triggers or permissions): change them there, then roll
    them out with `./scripts/add-guardrails.sh REPO...` and merge those pull
    requests.
@@ -271,7 +271,7 @@ What the report means:
   explicitly:
 
   ```bash
-  gh variable set MAIN_GUARD_APPROVERS --body "Kronbii, alice" -R chronos-space/smart-irrigation
+  gh variable set MAIN_GUARD_APPROVERS --body "Kronbii, alice" -R chronosleb/smart-irrigation
   ```
 
 ## 17. Working with an AI agent

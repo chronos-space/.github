@@ -6,7 +6,7 @@
   *Bug report*.
 - **Anything about Chronos itself** (joining, mentoring, getting support
   for your project or final-year project):
-  [open an issue here](https://github.com/chronos-space/.github/issues/new/choose).
+  [open an issue here](https://github.com/chronosleb/.github/issues/new/choose).
 
 When you ask, say what you're trying to do, what you tried, and what happened.
 Leave out any passwords, keys or personal data.

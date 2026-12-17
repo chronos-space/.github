@@ -6,9 +6,11 @@
 
 # Remote URLs that the guardrails apply to (extended regex, case-insensitive).
 # Matches the org on any host name, so SSH host aliases (git@github-work:...)
-# and URLs with a user (https://me@github.com/...) count too.
+# and URLs with a user (https://me@github.com/...) count too. The org was
+# called chronos-space until 2026-12-17, and clones with that name in their
+# remote still reach it (GitHub redirects), so both names count.
 # Override with: git config --global chronos.guard.scope '<regex>'
-CHRONOS_DEFAULT_SCOPE='(^|[/:])chronos-space/'
+CHRONOS_DEFAULT_SCOPE='(^|[/:])(chronosleb|chronos-space)/'
 
 # Branches that only change through pull requests.
 # Override with: git config --global chronos.guard.protected 'main release'
@@ -22,7 +24,7 @@ fi
 
 chronos_say() { printf '[chronos-guard] %s\n' "$*" >&2; }
 
-# Once a day, update the hooks from chronos-space/.github in the background
+# Once a day, update the hooks from chronosleb/.github in the background
 # (see _update.sh). It never slows down or fails the git command.
 # Turn it off with: git config --global chronos.guard.autoUpdate false
 chronos_maybe_update() {

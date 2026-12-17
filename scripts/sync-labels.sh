@@ -12,7 +12,7 @@
 # Other labels are left alone. Safe to re-run.
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 LABELS="$(cd "$(dirname "$0")/.." && pwd)/guardrails/labels.json"
 
 repos=("$@")

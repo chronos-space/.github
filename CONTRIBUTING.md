@@ -14,26 +14,26 @@ the organization, unless a repo has its own.
 
 Our git hooks stop the two most common mistakes, committing to `main` and
 committing secrets, before anything leaves your laptop. They only switch on in
-chronos-space repos; your other projects aren't affected. You need git 2.36 or
+chronosleb repos; your other projects aren't affected. You need git 2.36 or
 newer.
 
 **macOS or Linux** (in a terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.sh | bash
 ```
 
 **Windows** (in PowerShell; it installs Git for Windows first if you don't have it):
 
 ```powershell
-irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
+irm https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.ps1 | iex
 ```
 
 This installs [gitleaks](https://github.com/gitleaks/gitleaks) (the secret
-scanner) if you don't have it, then the hooks. Every chronos-space repo on your
+scanner) if you don't have it, then the hooks. Every chronosleb repo on your
 laptop is covered, including ones you cloned before. The hooks update
 themselves once a day, so you never need to run it again. Details are in
-[guardrails](https://github.com/chronos-space/.github/tree/main/guardrails).
+[guardrails](https://github.com/chronosleb/.github/tree/main/guardrails).
 
 ## Workflow
 
@@ -133,4 +133,4 @@ Lowercase and hyphenated, with a prefix for the kind of change:
 ## Code of conduct
 
 By taking part, you agree to our
-[code of conduct](https://github.com/chronos-space/.github/blob/main/CODE_OF_CONDUCT.md).
+[code of conduct](https://github.com/chronosleb/.github/blob/main/CODE_OF_CONDUCT.md).

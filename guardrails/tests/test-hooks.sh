@@ -26,8 +26,8 @@ git config --global advice.detachedHead false
 # The daily auto-update would fetch from GitHub; it gets its own tests below.
 git config --global chronos.guard.autoUpdate false
 # github.com URLs for both orgs resolve to local bare repos.
-mkdir -p "$T/remotes/chronos-space" "$T/remotes/other-org"
-git config --global url."$T/remotes/chronos-space/".insteadOf "git@github.com:chronos-space/"
+mkdir -p "$T/remotes/chronosleb" "$T/remotes/other-org"
+git config --global url."$T/remotes/chronosleb/".insteadOf "git@github.com:chronosleb/"
 git config --global url."$T/remotes/other-org/".insteadOf "git@github.com:other-org/"
 
 CG="$HOME/.config/git/chronos-guardrails"
@@ -96,30 +96,32 @@ else
 fi
 check "no push-to-checkout hook (its presence changes git's behavior)" test ! -e "$HOOKS/push-to-checkout"
 
-echo "== which remote URLs count as chronos-space"
+echo "== which remote URLs count as chronosleb (or its old name, chronos-space)"
 # shellcheck source=../hooks/_lib.sh
 in_scope() { (. "$HOOKS/_lib.sh" && chronos_url_in_scope "$1"); }
 not_in_scope() { ! in_scope "$1"; }
-for url in git@github.com:chronos-space/app.git https://github.com/chronos-space/app \
-  ssh://git@github.com/chronos-space/app.git https://me@github.com/chronos-space/app.git \
-  git@github-work:chronos-space/app.git https://github.com/Chronos-Space/app.git; do
+for url in git@github.com:chronosleb/app.git https://github.com/chronosleb/app \
+  ssh://git@github.com/chronosleb/app.git https://me@github.com/chronosleb/app.git \
+  git@github-work:chronosleb/app.git https://github.com/ChronosLeb/app.git \
+  git@github.com:chronos-space/app.git https://github.com/Chronos-Space/app.git; do
   check "rules apply to $url" in_scope "$url"
 done
-for url in https://github.com/other-org/app.git git@github.com:chronos-space-fork/app.git \
-  https://github.com/someone/chronos-space.git; do
+for url in https://github.com/other-org/app.git git@github.com:chronosleb-fork/app.git \
+  https://github.com/someone/chronosleb.git git@github.com:chronos-space-fork/app.git; do
   check "rules don't apply to $url" not_in_scope "$url"
 done
 mkdir -p "$T/urls" && cd "$T/urls" && git init -q
-for url in git@github-work:chronos-space/app.git https://me@github.com/chronos-space/app.git \
-  https://github.com/Chronos-Space/app.git ssh://git@github.com/chronos-space/app.git; do
+for url in git@github-work:chronosleb/app.git https://me@github.com/chronosleb/app.git \
+  https://github.com/ChronosLeb/app.git ssh://git@github.com/chronosleb/app.git \
+  git@github.com:chronos-space/app.git https://github.com/Chronos-Space/app.git; do
   git remote remove origin 2>/dev/null
   git remote add origin "$url"
   check "hooks switch on for $url" test "$(git config core.hooksPath)" = "$HOOKS"
 done
 
-echo "== chronos-space repo"
-new_repo chronos-space app
-check "hooks are active in a chronos-space repo" test "$(git config core.hooksPath)" = "$HOOKS"
+echo "== chronosleb repo"
+new_repo chronosleb app
+check "hooks are active in a chronosleb repo" test "$(git config core.hooksPath)" = "$HOOKS"
 change
 expect_success "first commit of a new repo may go on main" git commit -qm init
 expect_success "first push that creates main is allowed" git push -q origin main
@@ -135,7 +137,7 @@ expect_success "commit on a branch is allowed" git commit -qm feature
 expect_success "push of a branch is allowed" git push -q -u origin feature
 expect_failure "pushing a branch onto main is blocked" "pushing directly to 'main'" git push -q origin feature:main
 expect_failure "push to main through a plain URL is blocked" "pushing directly to 'main'" \
-  git push -q "git@github.com:chronos-space/app.git" feature:main
+  git push -q "git@github.com:chronosleb/app.git" feature:main
 git config chronos.guard.protected "main release"
 git push -q origin feature:release >/dev/null 2>&1 || true
 change
@@ -204,7 +206,7 @@ change
 expect_success "commit on main in another org's repo is untouched" git commit -qm two
 
 echo "== the repo's own hooks keep working"
-cd "$T/work/chronos-space-app" || exit 1
+cd "$T/work/chronosleb-app" || exit 1
 git switch -q feature
 cat >.git/hooks/pre-push <<EOF
 #!/bin/sh
@@ -292,7 +294,7 @@ else
 fi
 
 echo "== daily auto-update"
-# A local copy of this repo stands in for chronos-space/.github on GitHub.
+# A local copy of this repo stands in for chronosleb/.github on GitHub.
 UP="$T/upstream"
 mkdir -p "$UP"
 cp -R "$ROOT/scripts" "$ROOT/guardrails" "$UP/"
@@ -313,7 +315,7 @@ check "...still runnable" test -x "$HOOKS/pre-commit" -a -x "$HOOKS/post-checkou
 expect_success "nothing new upstream" bash "$HOOKS/_update.sh"
 check "...says so in the log" grep -q "Up to date" "$CG/update.log"
 
-cd "$T/work/chronos-space-app" || exit 1
+cd "$T/work/chronosleb-app" || exit 1
 git switch -q feature
 git config --global chronos.guard.autoUpdate true
 bump marker-v3
@@ -349,7 +351,7 @@ wait_for idle
 
 echo "== pushing to a URL"
 if [ $have_gitleaks = 1 ]; then
-  cd "$T/work/chronos-space-app" || exit 1
+  cd "$T/work/chronosleb-app" || exit 1
   git switch -q -c url-push secrets
   # An old secret, already on the remote, must not block a new branch pushed by URL.
   git switch -q -c old-secret secrets
@@ -359,7 +361,7 @@ if [ $have_gitleaks = 1 ]; then
   change
   git commit -qm clean-on-top >/dev/null
   expect_success "push by URL only scans commits that aren't on a remote yet" \
-    git push -q "git@github.com:chronos-space/app.git" url-push2
+    git push -q "git@github.com:chronosleb/app.git" url-push2
 else
   skipped "push by URL only scans new commits (gitleaks not installed)"
 fi
@@ -369,11 +371,11 @@ expect_success "installer --global runs" "$ROOT/scripts/install-hooks.sh" --glob
 cd "$T/work/other-org-lib" || exit 1
 check "hooks run in other repos in --global mode" test "$(git config core.hooksPath)" = "$HOOKS"
 change
-expect_success "...but don't enforce rules outside chronos-space" git commit -qm three
-cd "$T/work/chronos-space-app" || exit 1
+expect_success "...but don't enforce rules outside chronosleb" git commit -qm three
+cd "$T/work/chronosleb-app" || exit 1
 git switch -q main
 change
-expect_failure "rules still apply in chronos-space repos" "committing directly on 'main'" git commit -qm four
+expect_failure "rules still apply in chronosleb repos" "committing directly on 'main'" git commit -qm four
 git reset -q --hard
 expect_success "switching back to the default mode works" "$ROOT/scripts/install-hooks.sh"
 check "global core.hooksPath was removed again" test -z "$(git config --global core.hooksPath || true)"
@@ -389,10 +391,10 @@ printf '#!/bin/sh\necho ran >>"%s"\n' "$T/myhooks-ran" >"$T/myhooks/pre-commit"
 chmod +x "$T/myhooks/pre-commit"
 git config --global core.hooksPath "$T/myhooks"
 expect_success "installer runs next to an existing global hooks folder" "$ROOT/scripts/install-hooks.sh"
-cd "$T/work/chronos-space-app" || exit 1
+cd "$T/work/chronosleb-app" || exit 1
 git switch -q feature
 change
-expect_success "commit on a branch in a chronos-space repo" git commit -qm mine
+expect_success "commit on a branch in a chronosleb repo" git commit -qm mine
 check "...still ran the existing global pre-commit hook" test -s "$T/myhooks-ran"
 check "...with our hooks active there too" test "$(git config core.hooksPath)" = "$HOOKS"
 expect_failure "...and our rules still apply" "committing directly on 'main'" sh -c 'git switch -q main && echo x >>file.txt && git commit -qam x'

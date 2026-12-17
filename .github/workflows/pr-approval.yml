@@ -13,7 +13,7 @@
 # (Settings > Secrets and variables > Actions > Variables), e.g. "alice, bob".
 # The status never names them: it just asks for another reviewer.
 #
-# Shared by every chronos-space repo: each repo has a short
+# Shared by every chronosleb repo: each repo has a short
 # .github/workflows/pr-approval.yml (from project-template) that runs this on
 # pull requests and reviews, so a change merged here reaches all repos on
 # their next run. It runs with the calling repo's token, event and variables.
@@ -45,7 +45,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           APPROVERS: ${{ vars.MAIN_GUARD_APPROVERS }}
-          DOCS: https://github.com/chronos-space/.github/blob/main/guardrails/README.md#approvals
+          DOCS: https://github.com/chronosleb/.github/blob/main/guardrails/README.md#approvals
           # Checks a pull request description against the template: prints
           # what's missing and exits 1, or exits 0. Args: template, body.
           TEMPLATE_CHECK_PY: |

@@ -2,7 +2,7 @@
 # Developer Certificate of Origin, https://developercertificate.org).
 #
 # Shared by the org's public repos: each has a short .github/workflows/dco.yml
-# (from chronos-space/.github oss/) that runs this on pull requests. A commit
+# (from chronosleb/.github oss/) that runs this on pull requests. A commit
 # counts as signed off when its message has a "Signed-off-by:" line with the
 # commit author's email, which `git commit -s` adds. Merge commits and bots'
 # commits are exempt.

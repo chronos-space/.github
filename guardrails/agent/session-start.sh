@@ -10,7 +10,7 @@ set -u
 AGENT_DIR=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$AGENT_DIR")
 HOOKS="$ROOT/hooks"
-SETUP=https://github.com/chronos-space/.github#for-everyone-one-time-setup
+SETUP=https://github.com/chronosleb/.github#for-everyone-one-time-setup
 
 same_dir() { [ -d "$1" ] && [ -d "$2" ] && [ "$(cd "$1" && pwd -P)" = "$(cd "$2" && pwd -P)" ]; }
 
@@ -59,5 +59,5 @@ echo
 if [ -f "$AGENT_DIR/RULES.md" ]; then
   cat "$AGENT_DIR/RULES.md"
 else
-  echo "The org rules for agents are at https://github.com/chronos-space/.github/blob/main/guardrails/agent/RULES.md"
+  echo "The org rules for agents are at https://github.com/chronosleb/.github/blob/main/guardrails/agent/RULES.md"
 fi
