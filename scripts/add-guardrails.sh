@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Add the org guardrails to an existing chronos-space repo, or bring them up
-# to date with chronos-space/project-template. Opens a pull request.
+# Add the org guardrails to an existing chronosleb repo, or bring them up
+# to date with chronosleb/project-template. Opens a pull request.
 #
 #   ./scripts/add-guardrails.sh REPO [REPO...]
 #
 # Always replaced with the template's version:
 #   - the main-guard, pr-approval and secret-scan workflows. They're short:
-#     they call the shared ones in chronos-space/.github, so later changes to
+#     they call the shared ones in chronosleb/.github, so later changes to
 #     the guards reach every repo without running this again;
 #   - the org-rules block in AGENTS.md (between the chronos:org-rules
 #     markers). The rest of AGENTS.md is the repo's own.
@@ -17,7 +17,7 @@
 # It also gives the repo the org's standard labels (sync-labels.sh).
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRANCH=chore/guardrails
@@ -92,7 +92,7 @@ for repo in "$@"; do
     # shellcheck disable=SC2016 # backticks for markdown, not a command
     changed=$(git diff --cached --name-only | sed 's/^/- `/; s/$/`/')
     git commit --quiet -m "Add or update the Chronos guardrails" \
-      -m "Synced from $TEMPLATE by chronos-space/.github scripts/add-guardrails.sh."
+      -m "Synced from $TEMPLATE by chronosleb/.github scripts/add-guardrails.sh."
     git push --quiet --force-with-lease -u origin "$BRANCH"
     body="## What and why
 
@@ -111,7 +111,7 @@ $changed
 
 ## How it was tested
 
-These files are the same in every chronos-space repo. They're tested in \`$ORG/.github\` (CI on Linux, macOS and Windows) and live in \`$ORG/guardrails-sandbox\`. Opened by \`scripts/add-guardrails.sh\`.
+These files are the same in every chronosleb repo. They're tested in \`$ORG/.github\` (CI on Linux, macOS and Windows) and live in \`$ORG/guardrails-sandbox\`. Opened by \`scripts/add-guardrails.sh\`.
 
 ## Checklist
 

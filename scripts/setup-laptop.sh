@@ -2,7 +2,7 @@
 # Set up this computer for Chronos Space work. Run it once; the hooks keep
 # themselves up to date after that. Safe to run again.
 #
-#   macOS, Linux:  curl -fsSL https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.sh | bash
+#   macOS, Linux:  curl -fsSL https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.sh | bash
 #   Windows:       see scripts/setup-laptop.ps1 (it runs this in Git Bash)
 #   From a clone:  ./scripts/setup-laptop.sh [--bin-dir DIR] [--download]
 #
@@ -15,13 +15,13 @@
 #      with Homebrew on macOS, otherwise by downloading the official release
 #      and checking it against the SHA-256 pinned below;
 #   2. installs the git hooks (scripts/install-hooks.sh), which only switch on
-#      in chronos-space repos and update themselves once a day.
+#      in chronosleb repos and update themselves once a day.
 set -euo pipefail
 
 GITLEAKS_VERSION=8.30.1
 MIN_GITLEAKS=8.19
 # Where the `curl | bash` run gets the rest from (overridable for testing).
-REPO_URL=${CHRONOS_REPO_URL:-https://github.com/chronos-space/.github.git}
+REPO_URL=${CHRONOS_REPO_URL:-https://github.com/chronosleb/.github.git}
 REPO_BRANCH=${CHRONOS_REPO_BRANCH:-main}
 GUARD_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/git/chronos-guardrails"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -33,7 +33,7 @@ say() { printf '\n==> %s\n' "$*"; }
 if [ ! -f "$HERE/install-hooks.sh" ]; then
   command -v git >/dev/null 2>&1 || { echo "Install git first, then run this again." >&2; exit 1; }
   src="$GUARD_ROOT/src"
-  say "Downloading chronos-space/.github into $src"
+  say "Downloading chronosleb/.github into $src"
   mkdir -p "$GUARD_ROOT"
   if [ -d "$src/.git" ]; then
     git -C "$src" -c core.hooksPath=/dev/null fetch --quiet --depth 1 origin "$REPO_BRANCH"
@@ -161,7 +161,7 @@ say "Installing the git hooks"
 "$HERE/install-hooks.sh"
 
 say "Done"
-echo "In chronos-space repos, git now stops you from committing or pushing to main,"
+echo "In chronosleb repos, git now stops you from committing or pushing to main,"
 echo "and from committing anything that looks like a secret. Work on a branch:"
 echo "  git switch -c my-change"
 echo "The hooks update themselves once a day; you don't need to run this again."

@@ -2,7 +2,7 @@
 # Tests scripts/lib/rules.sh offline: builds the expected rulesets from
 # guardrails/ and compares them, with no GitHub calls.
 set -euo pipefail
-ORG=chronos-space
+ORG=chronosleb
 # shellcheck source=../../scripts/lib/rules.sh
 source "$(dirname "$0")/../../scripts/lib/rules.sh"
 
@@ -35,7 +35,7 @@ t "main needs a code owner's approval" test "$(approvals "$web_main")" = 1
 t "development needs no approvals" test "$(approvals "$web_dev")" = 0
 
 # What GitHub returns: ids, extra defaults, checks and rules in another order.
-github=$(jq '. + {id: 7, source: "chronos-space/chronos-website", source_type: "Repository"}
+github=$(jq '. + {id: 7, source: "chronosleb/chronos-website", source_type: "Repository"}
   | .bypass_actors[0].actor_id = null
   | .rules |= map(if .type == "pull_request"
       then .parameters += {allowed_merge_methods: ["merge"], automatic_copilot_code_review_enabled: false}

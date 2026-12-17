@@ -1,7 +1,7 @@
 # Chronos Space: rules for AI agents
 
 These rules apply to every AI coding agent (Claude Code, Codex, Cursor,
-Copilot, Gemini and others) working in a chronos-space repo, and to the people
+Copilot, Gemini and others) working in a chronosleb repo, and to the people
 directing them. Each repo's `AGENTS.md` adds what's specific to that project.
 
 You get the current version of this file at the start of every session (Claude
@@ -113,4 +113,4 @@ bash "${XDG_CONFIG_HOME:-$HOME/.config}/git/chronos-guardrails/agent/session-sta
 
 If it says the guardrails aren't installed, stop and ask the human to run the
 one-line setup:
-https://github.com/chronos-space/.github#for-everyone-one-time-setup
+https://github.com/chronosleb/.github#for-everyone-one-time-setup

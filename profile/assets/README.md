@@ -1,6 +1,6 @@
 # Profile assets
 
-Copies from [chronos-space/brand](https://github.com/chronos-space/brand):
+Copies from [chronosleb/brand](https://github.com/chronosleb/brand):
 
 | File | Brand kit file |
 |---|---|

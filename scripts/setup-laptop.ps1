@@ -3,9 +3,9 @@ Set up this Windows computer for Chronos Space work. Run it once; the hooks
 keep themselves up to date after that. Safe to run again.
 
   In PowerShell, without a clone:
-    irm https://raw.githubusercontent.com/chronos-space/.github/main/scripts/setup-laptop.ps1 | iex
+    irm https://raw.githubusercontent.com/chronosleb/.github/main/scripts/setup-laptop.ps1 | iex
 
-  From a clone of chronos-space/.github:
+  From a clone of chronosleb/.github:
     powershell -ExecutionPolicy Bypass -File scripts\setup-laptop.ps1
 
 It installs Git for Windows if it's missing (with winget), then runs
@@ -53,14 +53,14 @@ if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'setup-laptop.sh'))) 
   $scripts = $PSScriptRoot
 } else {
   $src = Join-Path $HOME '.config\git\chronos-guardrails\src'
-  Write-Host "`n==> Downloading chronos-space/.github into $src"
+  Write-Host "`n==> Downloading chronosleb/.github into $src"
   if (Test-Path (Join-Path $src '.git')) {
     & $git -C $src fetch --quiet --depth 1 origin main
     if ($LASTEXITCODE -ne 0) { throw 'git fetch failed.' }
     & $git -C $src reset --quiet --hard FETCH_HEAD
   } else {
     if (Test-Path $src) { Remove-Item -Recurse -Force $src }
-    & $git clone --quiet --depth 1 https://github.com/chronos-space/.github.git $src
+    & $git clone --quiet --depth 1 https://github.com/chronosleb/.github.git $src
     if ($LASTEXITCODE -ne 0) { throw 'git clone failed.' }
   }
   $scripts = Join-Path $src 'scripts'

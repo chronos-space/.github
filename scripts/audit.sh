@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check every chronos-space repo against the guardrails, read-only.
+# Check every chronosleb repo against the guardrails, read-only.
 #
 #   ./scripts/audit.sh            look back 30 days for direct pushes
 #   ./scripts/audit.sh --days 90
@@ -23,7 +23,7 @@
 # costing money. Reading usage needs an org owner's token.
 set -euo pipefail
 
-ORG="${ORG:-chronos-space}"
+ORG="${ORG:-chronosleb}"
 # shellcheck source=lib/rules.sh
 source "$(dirname "$0")/lib/rules.sh"
 TEMPLATE="${TEMPLATE:-$ORG/project-template}"

@@ -11,7 +11,7 @@ set -u
 input=$(cat)
 
 block() {
-  printf '[chronos-guard] Blocked: %s\n%s\nThe org rules: https://github.com/chronos-space/.github/blob/main/guardrails/agent/RULES.md\n' "$1" "$2" >&2
+  printf '[chronos-guard] Blocked: %s\n%s\nThe org rules: https://github.com/chronosleb/.github/blob/main/guardrails/agent/RULES.md\n' "$1" "$2" >&2
   exit 2
 }
 has() { printf '%s' "$input" | grep -Eq -- "$1"; }
@@ -21,8 +21,8 @@ GUARD_FILES='\.github/workflows/(main-guard|pr-approval|secret-scan|dco|scorecar
 # File edits: only the guard workflows are off limits.
 if has '"tool_name" *: *"(Edit|Write|MultiEdit|NotebookEdit)"'; then
   has "\"file_path\" *: *\"[^\"]*$GUARD_FILES\"" &&
-    block "the guard workflows are managed by chronos-space/.github." \
-      "Don't edit them. If one seems wrong, open an issue in chronos-space/.github."
+    block "the guard workflows are managed by chronosleb/.github." \
+      "Don't edit them. If one seems wrong, open an issue in chronosleb/.github."
   exit 0
 fi
 
@@ -59,7 +59,7 @@ has "gh${seg} repo${seg} (edit|delete|rename|archive)|gh${seg} api${seg}(ruleset
 
 has "$GUARD_FILES" &&
   has "(>|tee |sed -i|perl -i|rm |mv |cp |git${seg} rm)" &&
-  block "the guard workflows are managed by chronos-space/.github." \
-    "Don't edit, move or delete them. If one seems wrong, open an issue in chronos-space/.github."
+  block "the guard workflows are managed by chronosleb/.github." \
+    "Don't edit, move or delete them. If one seems wrong, open an issue in chronosleb/.github."
 
 exit 0

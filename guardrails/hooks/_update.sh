@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Chronos guardrails: update these hooks from chronos-space/.github.
+# Chronos guardrails: update these hooks from chronosleb/.github.
 #
 # The hooks start this in the background at most once a day (see
 # chronos_maybe_update in _lib.sh), so everyone gets new versions without
-# doing anything. It keeps a shallow copy of chronos-space/.github in
+# doing anything. It keeps a shallow copy of chronosleb/.github in
 # ../src and reinstalls the hooks when that copy has moved on. Its last run is
 # logged in ../update.log.
 #
@@ -38,7 +38,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)
 cd "$ROOT" || exit 1
 g() { git -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
 
-URL=$(git config --global --get chronos.guard.updateUrl 2>/dev/null || echo https://github.com/chronos-space/.github.git)
+URL=$(git config --global --get chronos.guard.updateUrl 2>/dev/null || echo https://github.com/chronosleb/.github.git)
 BRANCH=$(git config --global --get chronos.guard.updateBranch 2>/dev/null || echo main)
 
 # One update at a time. A lock older than an hour is left over from a crash.

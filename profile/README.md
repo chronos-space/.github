@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/chronos-space/.github/main/profile/assets/banner.png" alt="Chronos, independent engineering laboratory, Lebanon: build what stays" width="100%">
+  <img src="https://raw.githubusercontent.com/chronosleb/.github/main/profile/assets/banner.png" alt="Chronos, independent engineering laboratory, Lebanon: build what stays" width="100%">
 </p>
 
 **Chronos is a Lebanese engineering lab that incubates projects, startups and
@@ -39,8 +39,8 @@ deliberate, cumulative.
 Every project here follows the same engineering standards. Work happens on
 branches, changes reach `main` through approved pull requests, and secrets
 never get committed. Read our
-[contributing guide](https://github.com/chronos-space/.github/blob/main/CONTRIBUTING.md)
-and [code of conduct](https://github.com/chronos-space/.github/blob/main/CODE_OF_CONDUCT.md).
+[contributing guide](https://github.com/chronosleb/.github/blob/main/CONTRIBUTING.md)
+and [code of conduct](https://github.com/chronosleb/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ### Get involved
 
@@ -48,5 +48,5 @@ and [code of conduct](https://github.com/chronos-space/.github/blob/main/CODE_OF
 - **Founders:** have an early idea you want to build properly?
 - **Engineers:** want to mentor and help build what comes next?
 
-[Get in touch](https://github.com/chronos-space/.github/issues/new/choose).
+[Get in touch](https://github.com/chronosleb/.github/issues/new/choose).
 <!-- TODO before merging: add a contact email or website here. -->

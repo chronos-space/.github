@@ -1,5 +1,5 @@
 # Tests the git hooks, installer and scripts in this repo, on Linux, macOS
-# and Windows, and lints the shared workflows every chronos-space repo calls.
+# and Windows, and lints the shared workflows every chronosleb repo calls.
 # Only runs when one of those changes: a docs-only change has nothing to test.
 name: test-guardrails
 
@@ -153,7 +153,7 @@ jobs:
           repo="$RUNNER_TEMP/repo"
           git init -q -b main "$repo"
           cd "$repo"
-          git remote add origin https://github.com/chronos-space/example.git
+          git remote add origin https://github.com/chronosleb/example.git
           test -n "$(git config core.hooksPath)"
           git commit -q --allow-empty -m first
           if git commit -q --allow-empty -m second 2>/dev/null; then echo "commit on main wasn't blocked"; exit 1; fi
